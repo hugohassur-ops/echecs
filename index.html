@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr" data-theme="clair">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3d2a1a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Échecs">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <title>Entraîneur d'échecs</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="iphone/iphone.css">
+  <script type="importmap">{ "imports": { "chess.js": "./lib/chess.js" } }</script>
+</head>
+<body>
+  <header class="barre">
+    <a class="marque" href="#/">
+      <span class="logo" aria-hidden="true"></span>
+      <span><b>Entraîneur</b> d'échecs</span>
+    </a>
+    <nav class="nav">
+      <a href="#/" data-vue="parties">Parties</a>
+      <a href="#/statistiques" data-vue="statistiques">Statistiques</a>
+      <a href="#/analyse" data-vue="analyse">Analyse</a>
+      <a href="#/problemes" data-vue="problemes">Problèmes</a>
+      <a href="#/entrainement" data-vue="entrainement">Entraînement</a>
+    </nav>
+    <div class="barre-droite">
+      <span id="etat-synchro" class="pastille" title="Synchronisation chess.com">…</span>
+      <button class="bouton fantome" id="btn-importer" title="Coller un PGN ou importer un fichier">Importer un PGN</button>
+      <button class="bouton icone" id="btn-theme" title="Mode clair / sombre" aria-label="Mode clair / sombre">◐</button>
+      <button class="bouton icone" id="btn-params" title="Paramètres" aria-label="Paramètres">⚙</button>
+    </div>
+  </header>
+
+  <main id="vue"><div class="demarrage"><div class="logo"></div>Démarrage de Stockfish…</div></main>
+
+  <div id="toasts" aria-live="polite"></div>
+
+  <dialog id="dlg-importer" class="dialogue">
+    <form method="dialog">
+      <h2>Analyser un PGN</h2>
+      <p class="discret">Colle un PGN (de n'importe quel site) ou choisis un fichier .pgn.</p>
+      <textarea id="pgn-texte" rows="10" placeholder="[Event &quot;…&quot;]&#10;1. e4 e5 2. Cf3 …"></textarea>
+      <div class="ligne-actions">
+        <label class="bouton fantome fichier">Choisir un fichier<input type="file" id="pgn-fichier" accept=".pgn,.txt" hidden></label>
+        <span class="espace"></span>
+        <button class="bouton fantome" value="annuler">Annuler</button>
+        <button class="bouton principal" id="btn-pgn-ok" value="ok">Analyser</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-params" class="dialogue">
+    <form method="dialog" id="form-params">
+      <h2>Paramètres</h2>
+      <div class="grille-form">
+        <label>Pseudo chess.com <input name="pseudo" autocomplete="off" spellcheck="false"></label>
+        <label>Thème du plateau
+          <select name="theme">
+            <option value="vert">Vert tournoi</option>
+            <option value="bois">Bois</option>
+            <option value="ardoise">Ardoise</option>
+            <option value="marbre">Marbre</option>
+          </select>
+        </label>
+        <label>Profondeur d'analyse <span class="valeur" id="val-prof"></span>
+          <input type="range" name="profondeur" min="12" max="22" step="1">
+        </label>
+        <label>Lignes moteur (MultiPV)
+          <select name="multipv"><option value="2">2</option><option value="3">3</option></select>
+        </label>
+        <label>Moteurs en parallèle (1 = plus économe) <span class="valeur" id="val-threads"></span>
+          <input type="range" name="threads" min="1" step="1">
+        </label>
+        <label>Synchro toutes les (s) <input type="number" name="intervalleSynchro" min="30" max="600"></label>
+        <label class="case"><input type="checkbox" name="analyseAuto"> Analyser automatiquement chaque nouvelle partie</label>
+        <label class="pleine contact">Contact ajouté au User-Agent (facultatif)
+          <input name="contact" placeholder="ex. : ton pseudo ou une adresse de contact" autocomplete="off">
+        </label>
+      </div>
+      <p class="discret" id="info-moteur"></p>
+      <div class="ligne-actions">
+        <span class="espace"></span>
+        <button class="bouton fantome" value="annuler">Annuler</button>
+        <button class="bouton principal" value="ok">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="iphone/demarrage.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+/* ============ App iPhone : ajustements pour l'écran du téléphone (en plus de app.css) ============ */
+
+/* zones sûres (Dynamic Island, barre d'accueil) */
+.iphone .barre { padding-top: calc(8px + env(safe-area-inset-top)); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); gap: 10px; }
+.iphone main { padding: 14px max(12px, env(safe-area-inset-left)) calc(92px + env(safe-area-inset-bottom)); }
+.iphone body { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+.iphone .marque { font-size: 15px; gap: 8px; }
+.iphone .marque span:last-child { white-space: nowrap; }
+
+/* navigation : barre d'onglets en bas de l'écran, comme une app iOS */
+.iphone .nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 0;
+  padding: 6px max(6px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom));
+  background: var(--barre-fond); border-top: 2px solid var(--accent); box-shadow: 0 -6px 18px rgba(40, 26, 14, .25);
+}
+.iphone .nav a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; font-size: 10.5px; line-height: 1.1; text-align: center; }
+.iphone .nav a::before { font-size: 20px; line-height: 1; }
+.iphone .nav a[data-vue="parties"]::before { content: "♟"; }
+.iphone .nav a[data-vue="statistiques"]::before { content: "📊"; }
+.iphone .nav a[data-vue="analyse"]::before { content: "🔍"; }
+.iphone .nav a[data-vue="problemes"]::before { content: "🧩"; }
+.iphone .nav a[data-vue="entrainement"]::before { content: "🎯"; }
+.iphone .nav a.actif { box-shadow: none; }
+
+/* en-tête compact : logo, pastille de synchro, trois boutons ronds */
+.iphone .marque span:last-child { display: none; }
+.iphone .barre-droite { gap: 6px; min-width: 0; flex: 1; justify-content: flex-end; }
+.iphone .pastille { font-size: 11px; padding: 4px 9px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.iphone .barre .bouton.icone, .iphone #btn-importer { width: 36px; min-height: 36px; padding: 0; flex: none; }
+.iphone #btn-importer { display: inline-flex; font-size: 0; }
+.iphone #btn-importer::before { content: "⤓"; font-size: 17px; }
+
+/* champs : 16 px minimum, sinon Safari zoome à chaque saisie */
+.iphone input, .iphone select, .iphone textarea { font-size: 16px !important; }
+.iphone .bouton { min-height: 40px; }
+.iphone .bouton.petit { min-height: 34px; }
+
+/* échiquiers : toute la largeur, et le doigt ne fait pas défiler la page pendant qu'on joue */
+.iphone .colonne-plateau, .iphone .entrainement .colonne-plateau, .iphone .problemes .colonne-plateau,
+.iphone .analyse-libre .colonne-plateau { width: 100%; min-width: 0; max-width: 560px; margin: 0 auto; }
+.iphone .plateau { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.iphone .cadre { padding: 6px; border-radius: 12px; }
+.iphone .zone-plateau { gap: 6px; }
+.iphone .barre-eval { width: 14px; margin: 30px 0; }
+.iphone .commandes { gap: 5px; }
+.iphone .commandes .bouton { min-width: 44px; padding: 8px 10px; font-size: 15px; }
+
+/* une seule colonne partout */
+.iphone .analyse, .iphone .entrainement, .iphone .problemes, .iphone .grille-stats, .iphone .grille-hub { grid-template-columns: 1fr; gap: 14px; }
+.iphone .panneau { position: static; max-height: none; }
+.iphone .joueurs { grid-template-columns: 1fr 1fr; gap: 8px; }
+.iphone .milieu-partie { display: none; }
+.iphone .joueur { padding: 8px 10px; gap: 8px; }
+.iphone .joueur .acc { min-width: 58px; font-size: 19px; padding: 6px 8px; }
+.iphone .joueur .nomj { font-size: 14px; }
+.iphone .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.iphone .stat { padding: 11px 13px; }
+.iphone .stat .val { font-size: 21px; }
+.iphone .entete-page { margin-bottom: 12px; padding-bottom: 10px; }
+.iphone .entete-page h1 { font-size: 22px; }
+.iphone .choix-ouv { align-items: flex-start; }
+.iphone .grille-ouv { grid-template-columns: 1fr; }
+.iphone .onglets { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+.iphone .filtres { gap: 8px; }
+.iphone .filtres input[type="search"] { min-width: 0; flex: 1 1 100%; }
+.iphone .pb-course { grid-template-columns: repeat(2, 1fr); }
+
+/* fenêtres : toute la largeur, au-dessus de la barre d'onglets */
+.iphone .dialogue { width: calc(100vw - 20px); max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow-y: auto; padding: 18px 16px; }
+.iphone .grille-form { grid-template-columns: 1fr; }
+.iphone .grille-form label.contact { display: none; }
+.iphone #toasts { top: calc(64px + env(safe-area-inset-top)); left: 10px; right: 10px; }
+.iphone .toast { min-width: 0; max-width: none; }
+
+/* écran de démarrage */
+.iphone .demarrage { text-align: center; padding: 30vh 20px 0; color: var(--texte-2); }
+.iphone .demarrage .logo { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 14px; }

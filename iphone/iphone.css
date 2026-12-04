@@ -110,6 +110,9 @@
 .iphone #toasts { top: calc(64px + env(safe-area-inset-top)); left: 10px; right: 10px; }
 .iphone .toast { min-width: 0; max-width: none; }
 
+/* logo de l'app (« Œil net ») dans l'en-tête et sur l'écran de démarrage */
+.iphone .logo { background: url(../icones/logo.svg) center / cover no-repeat; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); border-radius: 9px; }
+
 /* écran de démarrage */
 .iphone .demarrage { text-align: center; padding: 30vh 20px 0; color: var(--texte-2); }
 .iphone .demarrage .logo { width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 14px; }

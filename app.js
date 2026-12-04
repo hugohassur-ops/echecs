@@ -114,15 +114,33 @@ function afficherSynchro(s) {
   el.className = 'pastille ' + (s.erreur ? 'erreur' : s.enCours ? 'actif' : s.derniere ? 'ok' : '');
   if (s.erreur) { el.textContent = 'Synchro : ' + s.erreur; return; }
   if (s.progres && !s.historiqueComplet) { el.textContent = `Import de l'historique… ${s.progres.fait}/${s.progres.total}`; return; }
+  if (window.serveurLocal && s.enCours) { el.textContent = 'Recherche de tes parties…'; return; }
   etat.derniereSynchro = s.derniere;
   majPastilleTemps();
 }
 function majPastilleTemps() {
   const el = $('#etat-synchro');
-  if (!etat.derniereSynchro || el.classList.contains('erreur')) return;
+  if (el.classList.contains('erreur') || el.classList.contains('actif')) return;
+  // iPhone : pas de recherche automatique, la pastille est le bouton « Actualiser »
+  if (window.serveurLocal) {
+    const s = etat.derniereSynchro ? Math.max(0, Math.round((Date.now() - etat.derniereSynchro) / 60000)) : null;
+    el.textContent = `↻ Actualiser${s == null ? '' : ` · ${s < 1 ? 'à l’instant' : s < 60 ? `il y a ${s} min` : `il y a ${Math.round(s / 60)} h`}`}`;
+    return;
+  }
+  if (!etat.derniereSynchro) return;
   const s = Math.max(0, Math.round((Date.now() - etat.derniereSynchro) / 1000));
   el.textContent = `chess.com · à jour (${s < 60 ? s + ' s' : Math.round(s / 60) + ' min'})`;
 }
+// iPhone : toucher la pastille cherche tes nouvelles parties sur chess.com (uniquement à ce moment-là)
+$('#etat-synchro').addEventListener('click', async () => {
+  if (!window.serveurLocal || $('#etat-synchro').classList.contains('actif')) return;
+  if (!etat.params?.pseudo) { $('#btn-params').click(); return; }
+  try {
+    const r = await api('/api/synchro', { method: 'POST' });
+    toast(r.nouvelles ? `${r.nouvelles} nouvelle${r.nouvelles > 1 ? 's' : ''} partie${r.nouvelles > 1 ? 's' : ''}` : 'Aucune nouvelle partie',
+      r.etat.erreur ? r.etat.erreur : r.nouvelles ? (etat.params?.analyseAuto ? 'Analyse en cours…' : 'Ouvre-les pour les analyser.') : 'Tout est à jour.', { duree: 4000 });
+  } catch (e) { toast('Actualisation impossible', e.message); }
+});
 setInterval(majPastilleTemps, 1000);
 
 function ecouter() {

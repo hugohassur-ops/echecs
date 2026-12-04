@@ -26,7 +26,8 @@
 /* en-tête compact : logo, pastille de synchro, trois boutons ronds */
 .iphone .marque span:last-child { display: none; }
 .iphone .barre-droite { gap: 6px; min-width: 0; flex: 1; justify-content: flex-end; }
-.iphone .pastille { font-size: 11px; padding: 4px 9px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.iphone .pastille { font-size: 12px; font-weight: 700; padding: 6px 11px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.iphone .pastille:active { transform: scale(.97); }
 .iphone .barre .bouton.icone, .iphone #btn-importer { width: 36px; min-height: 36px; padding: 0; flex: none; }
 .iphone #btn-importer { display: inline-flex; font-size: 0; }
 .iphone #btn-importer::before { content: "⤓"; font-size: 17px; }
@@ -46,8 +47,16 @@
 .iphone .commandes { gap: 5px; }
 .iphone .commandes .bouton { min-width: 44px; padding: 8px 10px; font-size: 15px; }
 
-/* une seule colonne partout */
-.iphone .analyse, .iphone .entrainement, .iphone .problemes, .iphone .grille-stats, .iphone .grille-hub { grid-template-columns: 1fr; gap: 14px; }
+/* une seule colonne partout — minmax(0, 1fr) : une colonne ne s'élargit jamais au-delà de l'écran
+   (avec 1fr, un texte long ou une rangée d'onglets élargissait toute la page et déformait les barres) */
+.iphone, .iphone body { overflow-x: clip; }
+.iphone .analyse, .iphone .entrainement, .iphone .problemes, .iphone .grille-stats, .iphone .grille-hub,
+.iphone .grille-ouv, .iphone .grille-mats { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.iphone main > *, .iphone .entete-page > *, .iphone .entrainement > *, .iphone .problemes > * { min-width: 0; max-width: 100%; }
+.iphone .onglets { max-width: 100%; }
+.iphone .ligne-actions { flex-wrap: wrap; }
+.iphone .ligne-actions .espace { flex-basis: 100%; height: 0; }
+.iphone .co-coups, .iphone .ouverture { min-width: 0; }
 .iphone .panneau { position: static; max-height: none; }
 .iphone .joueurs { grid-template-columns: 1fr 1fr; gap: 8px; }
 .iphone .milieu-partie { display: none; }
@@ -60,11 +69,39 @@
 .iphone .entete-page { margin-bottom: 12px; padding-bottom: 10px; }
 .iphone .entete-page h1 { font-size: 22px; }
 .iphone .choix-ouv { align-items: flex-start; }
-.iphone .grille-ouv { grid-template-columns: 1fr; }
+.iphone .grille-ouv { grid-template-columns: minmax(0, 1fr); }
 .iphone .onglets { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
 .iphone .filtres { gap: 8px; }
 .iphone .filtres input[type="search"] { min-width: 0; flex: 1 1 100%; }
 .iphone .pb-course { grid-template-columns: repeat(2, 1fr); }
+
+/* ---- écrans d'entraînement réorganisés pour le téléphone : titre, échiquier, boutons, puis le reste ---- */
+.iphone .consigne { display: block; min-height: 0; padding: 8px 12px; margin-bottom: 8px; font-size: 14px; line-height: 1.35; }
+.iphone .consigne .pion { margin-right: 6px; vertical-align: -2px; }
+/* Problèmes : pas de grand titre (l'onglet du bas le dit déjà), boutons juste sous l'échiquier */
+.iphone .entete-page:has(+ #pb-zone) h1 { display: none; }
+.iphone .entete-page:has(+ #pb-zone) { margin-bottom: 8px; padding-bottom: 0; border: 0; }
+.iphone .pb-panneau { padding: 12px 14px; gap: 10px; }
+.iphone .pb-actions { order: -1; margin: 0; }
+.iphone .pb-actions .bouton { flex: 1 1 auto; }
+.iphone .pb-note b { font-size: 24px; }
+/* Mats : boutons sous l'échiquier, compteurs sur une seule ligne */
+.iphone #mt-compteurs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.iphone #mt-compteurs > div { padding: 6px 7px; }
+.iphone #mt-compteurs small { font-size: 9.5px; letter-spacing: .3px; }
+.iphone #mt-compteurs b { font-size: 15px; }
+.iphone .ex-panneau { padding: 12px 14px; gap: 10px; }
+.iphone .ex-panneau > .ligne-actions { order: -1; margin: 0; }
+.iphone .ex-panneau > .ligne-actions .bouton { flex: 1 1 auto; }
+/* Ouvertures, mats, tes erreurs : l'échiquier juste après le titre ; notes, fiche et explications en dessous */
+.iphone #vue:has(> .entrainement) { display: flex; flex-direction: column; }
+.iphone #vue:has(> .entrainement) > .entete-page { order: -2; }
+.iphone #vue:has(> .entrainement) > .entrainement { order: -1; }
+.iphone #vue:has(> .entrainement) > :not(.entete-page):not(.entrainement) { margin-top: 12px; }
+.iphone .choix-ouv { width: 100%; }
+.iphone .camp-ouv { flex-wrap: wrap; gap: 4px 10px; }
+.iphone #ov-mode { width: 100%; }
+.iphone #ov-mode button { flex: 1; }
 
 /* fenêtres : toute la largeur, au-dessus de la barre d'onglets */
 .iphone .dialogue { width: calc(100vw - 20px); max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow-y: auto; padding: 18px 16px; }

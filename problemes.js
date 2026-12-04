@@ -22,6 +22,9 @@ export async function vueProblemes(vue, ctx, chemin = '') {
   <div id="pb-zone"></div>
   <p class="credit discret">Problèmes issus de la <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener">base ouverte Lichess</a> (CC0), vérifiés par Stockfish et joués des milliers de fois.</p>`;
   const zone = vue.querySelector('#pb-zone');
+  // sur un petit écran, les onglets défilent : on montre celui qui est ouvert
+  const ongletActif = vue.querySelector('.onglets a.actif');
+  if (ongletActif) ongletActif.parentElement.scrollLeft = ongletActif.offsetLeft - (ongletActif.parentElement.clientWidth - ongletActif.offsetWidth) / 2;
 
   if (!info.disponibles && mode !== 'parties') {
     zone.innerHTML = `<div class="chargement"><h2>Préparation de la base de problèmes…</h2>

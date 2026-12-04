@@ -135,19 +135,14 @@ export async function demarrerServeurLocal() {
   });
   synchro.on('progres', (p) => diffuser('synchro', { ...synchro.etat, progres: p }));
   synchro.on('etat', (e) => diffuser('synchro', e));
-  // pas de requêtes quand l'app est en arrière-plan ; une mise à jour dès qu'on la rouvre
-  let minuteurSynchro = null;
+  // Pas de recherche automatique : chess.com n'est interrogé que quand tu touches « Actualiser »
+  // (et une fois quand tu entres ton pseudo, pour récupérer ton historique).
   async function tourSynchro() {
-    clearTimeout(minuteurSynchro);
-    if (params.pseudo && document.visibilityState === 'visible') {
-      if (!synchro.etat.historiqueComplet) {
-        const vide = !db.parties().some((p) => p.source === 'chesscom' && estMoi(p));
-        await synchro.executer(() => synchro.historique(), vide);
-      } else await synchro.executer(() => synchro.tour());
-    }
-    minuteurSynchro = setTimeout(tourSynchro, params.intervalleSynchro * 1000);
+    if (!params.pseudo) return [];
+    const vide = !db.parties().some((p) => p.source === 'chesscom' && estMoi(p));
+    // mois récents + mois jamais téléchargés (les mois clos déjà connus sont sautés)
+    return synchro.executer(() => synchro.historique(), vide);
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tourSynchro(); });
 
   // ---------- ouvertures (chargées à la première visite : environ 9 Mo) ----------
   let ouv = null;
@@ -307,7 +302,7 @@ export async function demarrerServeurLocal() {
       return { params };
     },
     'POST /api/synchro': async () => {
-      const n = await synchro.executer(() => (synchro.etat.historiqueComplet ? synchro.tour() : synchro.historique()));
+      const n = await tourSynchro();
       return { nouvelles: n.length, etat: synchro.etat };
     },
     'POST /api/importer': async ({ pgn }) => {
@@ -480,6 +475,5 @@ export async function demarrerServeurLocal() {
   }
 
   // ---------- démarrage ----------
-  if (params.pseudo) setTimeout(tourSynchro, 500);
   return serveur;
 }

@@ -3,7 +3,7 @@ import { Chess } from './lib/chess.js';
 import { CATEGORIES } from './lib/classification.js';
 import { Echiquier } from './echiquier.js';
 import { graphique } from './graphique.js';
-import { expliquer } from './explications.js';
+import { expliquer, expliquerMeilleur } from './explications.js';
 import { vueStatistiques } from './statistiques.js';
 import { routeEntrainement } from './entrainement.js';
 import { PIECES } from './pieces.js';
@@ -492,14 +492,16 @@ class VuePartie {
     const suivant = this.r.coups[this.ply];
     if (!this.variante && suivant && suivant.uci === m.from + m.to + (m.promotion || '')) { this.aller(this.ply + 1); return; }
     if (!this.variante) this.variante = { base: this.ply, coups: [] };
+    if (this.variante.suite) { this.variante.suite = false; clearTimeout(this.minuterieSuite); } // on explore à partir de la suite montrée
     this.variante.coups.push({ san: m.san, fen: c.fen(), de: m.from, vers: m.to });
     this.afficherVariante();
   }
 
   quitterVariante() {
     if (!this.variante) return;
-    const base = this.variante.base;
+    const base = this.variante.retour ?? this.variante.base;
     this.variante = null;
+    clearTimeout(this.minuterieSuite);
     this.aller(base, false);
   }
 
@@ -669,7 +671,17 @@ class VuePartie {
     }[m.categorie];
     let texte = '';
     if (m.categorie !== 'theorique' && !m.force) texte += `Perte : <b>${nf1.format(m.perte)}</b> point${m.perte >= 2 ? 's' : ''} de gain attendu (${nf1.format(m.winAvant)} % → ${nf1.format(m.winApres)} %).`;
-    if (m.meilleur && m.meilleur !== m.uci && m.categorie !== 'theorique') {
+    // le meilleur coup expliqué par sa suite : pour chacun de mes coups qui n'est pas le meilleur
+    const joueurs = [this.partie.blancs, this.partie.noirs].map((x) => (x || '').toLowerCase());
+    const aMoi = m.couleur === this.v.couleur || !joueurs.includes((etat.pseudo || '').toLowerCase());
+    let mc = null;
+    if (aMoi && !['theorique', 'meilleur', 'force'].includes(m.categorie) && !m.force) {
+      try { mc = expliquerMeilleur(m, r.fens[ply - 1]); } catch {}
+    }
+    this.meilleurCoup = mc;
+    if (mc) {
+      // (le bloc « Meilleur coup » ci-dessous remplace la simple ligne du moteur)
+    } else if (m.meilleur && m.meilleur !== m.uci && m.categorie !== 'theorique') {
       const pv = this.sanDe(ply - 1, null, m.meilleurPv).slice(0, 6);
       texte += m.categorie === 'meilleur'
         ? ` Équivalent au choix du moteur, <b>${esc(sanFr(pv[0] || ''))}</b>.<div class="ligne-pv">${esc(pv.map(sanFr).join(' '))}</div>`
@@ -678,16 +690,84 @@ class VuePartie {
       texte += `Ouverture : ${esc(r.ouverture.nom)}.`;
     }
     let explication = '';
-    try { explication = expliquer(m, r.fens[ply - 1], r.fens[ply]); } catch {}
+    try { explication = expliquer(m, r.fens[ply - 1], r.fens[ply], { sansMeilleur: !!mc }); } catch {}
     const temps = m.tempsCoup != null ? `<span class="temps-coup" title="Temps passé sur ce coup">⏱ ${nf1.format(m.tempsCoup)} s</span>` : '';
+    const blocMeilleur = mc ? `<div class="meilleur-coup">
+        <div class="mc-titre">💡 Meilleur coup : <b>${esc(mc.san)}</b>
+          <span class="mc-evals"><span class="mc-ev bon" title="Avec le meilleur coup">${esc(mc.evMeilleur)}</span> au lieu de <span class="mc-ev" title="Après ton coup">${esc(mc.evJoue)}</span></span></div>
+        <div class="mc-raison">${esc(mc.raison)}</div>
+        <div class="mc-ligne">${mc.ligne.map((x, k) => `${k === 0 || x.num.endsWith('.') ? `<span class="mc-num">${esc(x.num)}</span>` : ''}<button class="mc-c" data-k="${k}">${esc(x.san)}</button>`).join(' ')}</div>
+        <div class="ligne-actions mc-actions"><button class="bouton petit principal" id="b-voir-suite">▶ Voir la suite</button>
+          <button class="bouton petit fantome" id="b-retour-coup" hidden>↺ Revenir à la partie</button></div>
+      </div>` : '';
     el.innerHTML = `<div class="titre">${iconeCat(m.categorie)}<span style="color:${c.couleur}">${esc(phrase)}</span>${temps}<span class="eval">${formatEval(m.evalApres)}</span></div>
       ${explication ? `<div class="explication">${esc(explication)}</div>` : ''}
+      ${blocMeilleur}
       <div class="texte">${texte}</div>`;
+    if (mc) {
+      $('#b-voir-suite').onclick = () => this.voirSuite();
+      $('#b-retour-coup').onclick = () => this.quitterVariante();
+      el.querySelectorAll('.mc-c').forEach((b) => { b.onclick = () => this.montrerSuite(+b.dataset.k); });
+    }
+  }
+
+  // ----- « Voir la suite » : la ligne du meilleur coup jouée sur l'échiquier, puis retour à la partie -----
+  /** Affiche la position après le k-ième coup de la meilleure suite (sans quitter le panneau du coup). */
+  montrerSuite(k) {
+    const mc = this.meilleurCoup;
+    if (!mc) return;
+    const ply = this.ply;
+    clearTimeout(this.minuterieSuite);
+    this.variante = { base: ply - 1, retour: ply, suite: true, coups: mc.ligne.slice(0, k + 1).map((x) => ({ san: x.san, fen: x.fen, de: x.de, vers: x.vers })) };
+    const x = mc.ligne[k];
+    this.plateau.deselectionner();
+    this.plateau.position(x.fen, { animer: true });
+    this.plateau.surbrillance(x.de, x.vers);
+    this.plateau.marquer();
+    this.plateau.fleches([]);
+    document.querySelectorAll('#detail .mc-c').forEach((b) => b.classList.toggle('actif', +b.dataset.k === k));
+    document.querySelectorAll('#detail .mc-c').forEach((b) => b.classList.toggle('joue', +b.dataset.k < k));
+    const retour = $('#b-retour-coup');
+    if (retour) retour.hidden = false;
+  }
+
+  voirSuite() {
+    const mc = this.meilleurCoup;
+    if (!mc) return;
+    const ply = this.ply;
+    const jeton = (this.jetonSuite = Symbol());
+    // on part de la position d'avant mon coup
+    this.variante = { base: ply - 1, retour: ply, suite: true, coups: [] };
+    this.plateau.position(mc.fenDepart, { animer: false });
+    this.plateau.surbrillance(); this.plateau.marquer(); this.plateau.fleches([]);
+    document.querySelectorAll('#detail .mc-c').forEach((b) => b.classList.remove('actif', 'joue'));
+    $('#b-retour-coup').hidden = false;
+    $('#b-voir-suite').textContent = '↻ Revoir la suite';
+    // téléphone (ou fenêtre étroite) : l'échiquier est au-dessus du panneau, on le ramène à l'écran
+    const cadre = $('#plateau').getBoundingClientRect();
+    if (cadre.top < 0 || cadre.bottom > innerHeight) {
+      const haut = document.querySelector('.barre')?.getBoundingClientRect().height || 0;
+      window.scrollTo({ top: Math.max(0, scrollY + cadre.top - haut - 40), behavior: 'smooth' });
+    }
+    let k = 0;
+    const pas = () => {
+      if (this.jetonSuite !== jeton || !this.variante?.suite || this.ply !== ply) return;
+      this.montrerSuite(k);
+      if (++k < mc.ligne.length) this.minuterieSuite = setTimeout(pas, 1100);
+    };
+    this.minuterieSuite = setTimeout(pas, 450);
   }
 
   clavier(e) {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
     const k = e.key;
+    if (this.variante?.suite) {
+      // dans la suite du meilleur coup : ← → avancent / reculent dans la suite, Échap revient à la partie
+      const n = this.variante.coups.length, total = this.meilleurCoup?.ligne.length || 0;
+      if (k === 'ArrowRight' && n < total) { this.montrerSuite(n); e.preventDefault(); return; }
+      if (k === 'ArrowLeft' && n > 1) { this.montrerSuite(n - 2); e.preventDefault(); return; }
+      if (['Escape', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(k)) { this.quitterVariante(); e.preventDefault(); return; }
+    }
     if (this.variante) {
       if (k === 'Escape' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') { this.quitterVariante(); e.preventDefault(); return; }
       if (k === 'ArrowLeft') { this.variante.coups.pop(); if (!this.variante.coups.length) this.quitterVariante(); else this.afficherVariante(); e.preventDefault(); return; }

@@ -395,6 +395,23 @@ main { max-width: 1440px; margin: 0 auto; padding: 26px 28px 64px; }
 .detail .texte { color: var(--texte-2); margin-top: 6px; font-size: 13px; }
 .detail .texte b { color: var(--texte); }
 .ligne-pv { font-family: var(--mono); font-size: 12px; color: var(--texte-3); margin-top: 4px; }
+/* revue d'après-partie : le meilleur coup expliqué par sa suite */
+.meilleur-coup { margin-top: 8px; padding: 9px 11px; border-radius: 10px; font-size: 13px;
+  background: var(--accent-doux); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--bord)); }
+.mc-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-weight: 600; }
+.mc-titre b { color: var(--accent-2); font-size: 15px; }
+.mc-evals { margin-left: auto; font-weight: 500; font-size: 12px; color: var(--texte-2); }
+.mc-ev { font-family: var(--mono); padding: 1px 6px; border-radius: 5px; background: var(--carte); }
+.mc-ev.bon { color: var(--accent-2); font-weight: 700; }
+.mc-raison { margin-top: 5px; color: var(--texte); }
+.mc-ligne { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12.5px; }
+.mc-num { color: var(--texte-3); margin-left: 3px; }
+.mc-c { font: inherit; padding: 2px 6px; border-radius: 6px; border: 1px solid transparent; background: var(--carte); color: var(--texte); cursor: pointer; }
+.mc-c:hover { border-color: var(--accent); }
+.mc-c.joue { color: var(--texte-2); }
+.mc-c.actif { background: var(--accent); color: #fff; }
+.mc-actions { margin-top: 8px; }
+.mc-actions [hidden] { display: none; }
 
 .graphique { padding: 10px 12px 8px; }
 .graphique svg { width: 100%; height: 110px; display: block; cursor: pointer; border-radius: 6px; }

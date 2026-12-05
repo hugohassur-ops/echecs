@@ -1,7 +1,7 @@
 // Mode hors ligne de l'app iPhone : tous les fichiers de l'app (interface, Stockfish, données) sont gardés
 // dans le téléphone à la première visite. Seules les requêtes vers chess.com passent par Internet.
 // (VERSION et FICHIERS sont remplis par scripts/construire-iphone.js.)
-const VERSION = '202612050242';
+const VERSION = '202612050304';
 const FICHIERS = ["./","./analyse-libre.js","./app.css","./app.js","./capture.js","./coeur/analyse-coeur.js","./coeur/approfondissement-coeur.js","./coeur/classification.js","./coeur/ouvertures-coeur.js","./coeur/pgn-annote.js","./coeur/problemes-logique.js","./coeur/synchro.js","./coeur/uci.js","./donnees/calibration.json","./donnees/gabarits-base.json","./donnees/livre.json","./donnees/ouvertures-moteur.json","./donnees/ouvertures.json","./donnees/problemes.json","./echiquier.js","./entrainement.js","./explications.js","./favicon.svg","./graphique.js","./icones/icone-180.png","./icones/icone-192.png","./icones/icone-512.png","./icones/logo.svg","./index.html","./iphone/base.js","./iphone/demarrage.js","./iphone/iphone.css","./iphone/moteur-wasm.js","./iphone/problemes-local.js","./iphone/serveur-local.js","./iphone/stockage.js","./lib/chess.js","./lib/classification.js","./lib/problemes-logique.js","./manifest.webmanifest","./mats.js","./moteur/LICENCE-Stockfish-GPL3.txt","./moteur/stockfish-19-lite-single.js","./moteur/stockfish-19-lite-single.wasm","./ouvertures.js","./pieces.js","./problemes.js","./statistiques.js"];
 const CACHE = `entraineur-${VERSION}`;
 

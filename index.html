@@ -30,7 +30,7 @@
       <a href="#/entrainement" data-vue="entrainement">Entraînement</a>
     </nav>
     <div class="barre-droite">
-      <span id="etat-synchro" class="pastille" title="Synchronisation chess.com">…</span>
+      <span id="etat-synchro" class="pastille" role="button" tabindex="0" title="Chercher tes nouvelles parties sur chess.com">↻ Actualiser</span>
       <button class="bouton fantome" id="btn-importer" title="Coller un PGN ou importer un fichier">Importer un PGN</button>
       <button class="bouton icone" id="btn-theme" title="Mode clair / sombre" aria-label="Mode clair / sombre">◐</button>
       <button class="bouton icone" id="btn-params" title="Paramètres" aria-label="Paramètres">⚙</button>
@@ -77,7 +77,8 @@
         <label>Moteurs en parallèle (1 = plus économe) <span class="valeur" id="val-threads"></span>
           <input type="range" name="threads" min="1" step="1">
         </label>
-        <label class="contact">Synchro toutes les (s) <input type="number" name="intervalleSynchro" min="30" max="600"></label>
+        <!-- plus de recherche automatique (bouton « Actualiser » en haut) : réglage gardé mais masqué -->
+        <label style="display:none">Synchro toutes les (s) <input type="number" name="intervalleSynchro" min="10" max="600"></label>
         <label class="case"><input type="checkbox" name="analyseAuto"> Analyser automatiquement chaque nouvelle partie</label>
         <label class="pleine contact">Contact ajouté au User-Agent (facultatif)
           <input name="contact" placeholder="ex. : ton pseudo ou une adresse de contact" autocomplete="off">

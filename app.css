@@ -133,7 +133,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pastille::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--texte-3); }
 .pastille.ok::before { background: #7cc35d; box-shadow: 0 0 0 3px rgba(124, 195, 93, .22); }
 .pastille.actif::before { background: #f7c631; animation: pulse 1s infinite alternate; }
-.pastille.erreur::before { background: var(--defaite); }
+.pastille.erreur::before, .pastille.erreur-douce::before { background: var(--defaite); }
+/* la pastille est le bouton « Actualiser » (PC et iPhone) */
+#etat-synchro { cursor: pointer; user-select: none; transition: background .12s, border-color .12s; }
+.barre #etat-synchro:hover { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .3); color: #fff; }
+#etat-synchro:active { transform: scale(.97); }
 @keyframes pulse { to { opacity: .35; } }
 
 /* boutons : blancs bordés de brun ; principal vert en relief ; fantôme transparent */

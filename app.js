@@ -3,7 +3,8 @@ import { Chess } from './lib/chess.js';
 import { CATEGORIES } from './lib/classification.js';
 import { Echiquier } from './echiquier.js';
 import { graphique } from './graphique.js';
-import { expliquer, expliquerMeilleur } from './explications.js';
+import { expliquer } from './explications.js';
+import { commenter } from './coach.js';
 import { vueStatistiques } from './statistiques.js';
 import { routeEntrainement } from './entrainement.js';
 import { PIECES } from './pieces.js';
@@ -385,6 +386,7 @@ class VuePartie {
           <div class="bandeau-joueur" id="bandeau-haut"></div>
           <div class="cadre"><div id="plateau"></div></div>
           <div class="bandeau-joueur" id="bandeau-bas"></div>
+          <div class="coach coach-plateau" aria-live="polite"></div>
           <div class="commandes">
             <button class="bouton" id="b-debut" title="Début (↑)">⏮</button>
             <button class="bouton" id="b-prec" title="Coup précédent (←)">◀</button>
@@ -404,6 +406,7 @@ class VuePartie {
         </div>
       </div>
       <aside class="panneau">
+        <div class="carte coach coach-panneau" aria-live="polite"></div>
         <div class="carte resume">
           <h3>Résumé de la partie</h3>
           <table class="table-cat">
@@ -652,6 +655,8 @@ class VuePartie {
     const r = this.r;
     const el = $('#detail');
     if (!ply) {
+      this.meilleurCoup = null;
+      this.afficherCoach(null, null, 0);
       const best = r.coups[0]?.meilleur ? sanFr(this.sanDe(0, r.coups[0].meilleur)) : '';
       el.innerHTML = `<div class="titre">Position de départ <span class="eval">${formatEval(r.evalBlancs[0])}</span></div>
         <div class="texte">Utilise ← et → pour parcourir la partie.${best ? ` Coup moteur : <b>${esc(best)}</b>.` : ''}</div>`;
@@ -668,16 +673,16 @@ class VuePartie {
     }[m.categorie];
     let texte = '';
     if (m.categorie !== 'theorique' && !m.force) texte += `Perte : <b>${nf1.format(m.perte)}</b> point${m.perte >= 2 ? 's' : ''} de gain attendu (${nf1.format(m.winAvant)} % → ${nf1.format(m.winApres)} %).`;
-    // le meilleur coup expliqué par sa suite : pour chacun de mes coups qui n'est pas le meilleur
+    // le coach : une phrase claire sur mes coups, et le meilleur coup expliqué par sa suite
     const joueurs = [this.partie.blancs, this.partie.noirs].map((x) => (x || '').toLowerCase());
     const aMoi = m.couleur === this.v.couleur || !joueurs.includes((etat.pseudo || '').toLowerCase());
-    let mc = null;
-    if (aMoi && !['theorique', 'meilleur', 'force'].includes(m.categorie) && !m.force) {
-      try { mc = expliquerMeilleur(m, r.fens[ply - 1]); } catch {}
-    }
+    let co = null;
+    if (aMoi) { try { co = commenter(m, r.fens[ply - 1], { ouverture: r.ouverture?.nom || '' }); } catch (e) { console.warn('coach', e); } }
+    const mc = co?.mieux || null;
     this.meilleurCoup = mc;
+    this.afficherCoach(co, m, ply);
     if (mc) {
-      // (le bloc « Meilleur coup » ci-dessous remplace la simple ligne du moteur)
+      // (le coach montre déjà le meilleur coup et sa suite)
     } else if (m.meilleur && m.meilleur !== m.uci && m.categorie !== 'theorique') {
       const pv = this.sanDe(ply - 1, null, m.meilleurPv).slice(0, 6);
       texte += m.categorie === 'meilleur'
@@ -686,26 +691,42 @@ class VuePartie {
     } else if (m.categorie === 'theorique' && r.ouverture) {
       texte += `Ouverture : ${esc(r.ouverture.nom)}.`;
     }
+    // coups de l'adversaire : l'ancienne explication (le coach parle de tes coups)
     let explication = '';
-    try { explication = expliquer(m, r.fens[ply - 1], r.fens[ply], { sansMeilleur: !!mc }); } catch {}
+    if (!co) { try { explication = expliquer(m, r.fens[ply - 1], r.fens[ply]); } catch {} }
     const temps = m.tempsCoup != null ? `<span class="temps-coup" title="Temps passé sur ce coup">⏱ ${nf1.format(m.tempsCoup)} s</span>` : '';
-    const blocMeilleur = mc ? `<div class="meilleur-coup">
-        <div class="mc-titre">💡 Meilleur coup : <b>${esc(mc.san)}</b>
-          <span class="mc-evals"><span class="mc-ev bon" title="Avec le meilleur coup">${esc(mc.evMeilleur)}</span> au lieu de <span class="mc-ev" title="Après ton coup">${esc(mc.evJoue)}</span></span></div>
-        <div class="mc-raison">${esc(mc.raison)}</div>
-        <div class="mc-ligne">${mc.ligne.map((x, k) => `${k === 0 || x.num.endsWith('.') ? `<span class="mc-num">${esc(x.num)}</span>` : ''}<button class="mc-c" data-k="${k}">${esc(x.san)}</button>`).join(' ')}</div>
-        <div class="ligne-actions mc-actions"><button class="bouton petit principal" id="b-voir-suite">▶ Voir la suite</button>
-          <button class="bouton petit fantome" id="b-retour-coup" hidden>↺ Revenir à la partie</button></div>
-      </div>` : '';
     el.innerHTML = `<div class="titre">${iconeCat(m.categorie)}<span style="color:${c.couleur}">${esc(phrase)}</span>${temps}<span class="eval">${formatEval(m.evalApres)}</span></div>
       ${explication ? `<div class="explication">${esc(explication)}</div>` : ''}
-      ${blocMeilleur}
       <div class="texte">${texte}</div>`;
-    if (mc) {
-      $('#b-voir-suite').onclick = () => this.voirSuite();
-      $('#b-retour-coup').onclick = () => this.quitterVariante();
-      el.querySelectorAll('.mc-c').forEach((b) => { b.onclick = () => this.montrerSuite(+b.dataset.k); });
+  }
+
+  /**
+   * Le coach, visible tout de suite : en haut du panneau à côté de l'échiquier (PC),
+   * juste sous l'échiquier (téléphone, fenêtre étroite). Même contenu aux deux endroits.
+   */
+  afficherCoach(co, m, ply) {
+    const zones = document.querySelectorAll('.coach');
+    if (!co) {
+      // coup de l'adversaire (ou début de partie) : une ligne courte
+      const html = m ? `<div class="coach-ligne ton-neutre">${iconeCat(m.categorie)}<span><b>Coup de l’adversaire : ${esc(sanFr(m.san))}</b> (${esc(CAT[m.categorie].nom.toLowerCase())}).${['erreur', 'gaffe', 'manque'].includes(m.categorie) ? ' À toi d’en profiter : regarde le coup suivant.' : ''}</span></div>` : '';
+      zones.forEach((z) => { z.innerHTML = html; });
+      return;
     }
+    const mc = co.mieux;
+    const html = `<div class="coach-ligne ton-${co.ton}">${iconeCat(m.categorie)}<span><b>${esc(co.titre)}</b>${co.pourquoi ? ` ${esc(co.pourquoi)}` : ''}</span></div>
+      ${mc ? `<div class="coach-mieux">
+        <div class="coach-mieux-texte">💡 ${esc(mc.phrase)} <span class="mc-evals" title="Évaluation avec le meilleur coup, puis après ton coup"><span class="mc-ev bon">${esc(mc.evMeilleur)}</span> / <span class="mc-ev">${esc(mc.evJoue)}</span></span></div>
+        <div class="coach-suite">
+          <span class="mc-ligne">${mc.ligne.map((x, k) => `${k === 0 || x.num.endsWith('.') ? `<span class="mc-num">${esc(x.num)}</span>` : ''}<button class="mc-c" data-k="${k}">${esc(x.san)}</button>`).join(' ')}</span>
+          <span class="coach-boutons"><button class="bouton petit principal b-voir-suite">▶ Voir la suite</button>
+          <button class="bouton petit fantome b-retour-coup" hidden>↺ Revenir</button></span>
+        </div></div>` : ''}`;
+    zones.forEach((z) => {
+      z.innerHTML = html;
+      z.querySelector('.b-voir-suite')?.addEventListener('click', () => this.voirSuite());
+      z.querySelector('.b-retour-coup')?.addEventListener('click', () => this.quitterVariante());
+      z.querySelectorAll('.mc-c').forEach((b) => { b.onclick = () => this.montrerSuite(+b.dataset.k); });
+    });
   }
 
   // ----- « Voir la suite » : la ligne du meilleur coup jouée sur l'échiquier, puis retour à la partie -----
@@ -722,10 +743,8 @@ class VuePartie {
     this.plateau.surbrillance(x.de, x.vers);
     this.plateau.marquer();
     this.plateau.fleches([]);
-    document.querySelectorAll('#detail .mc-c').forEach((b) => b.classList.toggle('actif', +b.dataset.k === k));
-    document.querySelectorAll('#detail .mc-c').forEach((b) => b.classList.toggle('joue', +b.dataset.k < k));
-    const retour = $('#b-retour-coup');
-    if (retour) retour.hidden = false;
+    document.querySelectorAll('.coach .mc-c').forEach((b) => { b.classList.toggle('actif', +b.dataset.k === k); b.classList.toggle('joue', +b.dataset.k < k); });
+    document.querySelectorAll('.coach .b-retour-coup').forEach((b) => { b.hidden = false; });
   }
 
   voirSuite() {
@@ -737,9 +756,9 @@ class VuePartie {
     this.variante = { base: ply - 1, retour: ply, suite: true, coups: [] };
     this.plateau.position(mc.fenDepart, { animer: false });
     this.plateau.surbrillance(); this.plateau.marquer(); this.plateau.fleches([]);
-    document.querySelectorAll('#detail .mc-c').forEach((b) => b.classList.remove('actif', 'joue'));
-    $('#b-retour-coup').hidden = false;
-    $('#b-voir-suite').textContent = '↻ Revoir la suite';
+    document.querySelectorAll('.coach .mc-c').forEach((b) => b.classList.remove('actif', 'joue'));
+    document.querySelectorAll('.coach .b-retour-coup').forEach((b) => { b.hidden = false; });
+    document.querySelectorAll('.coach .b-voir-suite').forEach((b) => { b.textContent = '↻ Revoir'; });
     // téléphone (ou fenêtre étroite) : l'échiquier est au-dessus du panneau, on le ramène à l'écran
     const cadre = $('#plateau').getBoundingClientRect();
     if (cadre.top < 0 || cadre.bottom > innerHeight) {

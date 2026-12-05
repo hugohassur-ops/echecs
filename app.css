@@ -399,23 +399,34 @@ main { max-width: 1440px; margin: 0 auto; padding: 26px 28px 64px; }
 .detail .texte { color: var(--texte-2); margin-top: 6px; font-size: 13px; }
 .detail .texte b { color: var(--texte); }
 .ligne-pv { font-family: var(--mono); font-size: 12px; color: var(--texte-3); margin-top: 4px; }
-/* revue d'après-partie : le meilleur coup expliqué par sa suite */
-.meilleur-coup { margin-top: 8px; padding: 9px 11px; border-radius: 10px; font-size: 13px;
+/* ---------- le coach (revue d'après-partie) : visible tout de suite, sans recouvrir l'échiquier ---------- */
+.coach { font-size: 13.5px; line-height: 1.4; }
+.coach:empty { display: none; }
+.coach-panneau { padding: 11px 13px; order: -1; }
+.coach-plateau { display: none; margin-top: 6px; padding: 9px 11px; border-radius: 12px; background: var(--carte); border: 1px solid var(--bord); box-shadow: var(--ombre); }
+@media (max-width: 1100px) { .coach-plateau { display: block; } .coach-plateau:empty { display: none; } .coach-panneau { display: none; } }
+.coach-ligne { display: flex; gap: 9px; align-items: flex-start; padding-left: 9px; border-left: 3px solid var(--bord-fort); }
+.coach-ligne .icone-cat { flex: none; width: 22px; height: 22px; font-size: 11px; margin-top: 1px; }
+.coach-ligne b { color: var(--texte); }
+.coach-ligne span { color: var(--texte-2); }
+.coach-ligne.ton-bon { border-left-color: var(--accent); }
+.coach-ligne.ton-moyen { border-left-color: var(--jaune); }
+.coach-ligne.ton-mauvais { border-left-color: var(--defaite); }
+.coach-mieux { margin-top: 8px; padding: 8px 10px; border-radius: 10px;
   background: var(--accent-doux); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--bord)); }
-.mc-titre { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-weight: 600; }
-.mc-titre b { color: var(--accent-2); font-size: 15px; }
-.mc-evals { margin-left: auto; font-weight: 500; font-size: 12px; color: var(--texte-2); }
-.mc-ev { font-family: var(--mono); padding: 1px 6px; border-radius: 5px; background: var(--carte); }
+.coach-mieux-texte { color: var(--texte); font-weight: 600; }
+.coach-suite { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; }
+.coach-boutons { display: inline-flex; gap: 6px; margin-left: auto; }
+.coach-boutons [hidden] { display: none; }
+.mc-evals { font-weight: 500; font-size: 11.5px; color: var(--texte-2); white-space: nowrap; }
+.mc-ev { font-family: var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--carte); }
 .mc-ev.bon { color: var(--accent-2); font-weight: 700; }
-.mc-raison { margin-top: 5px; color: var(--texte); }
-.mc-ligne { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12.5px; }
+.mc-ligne { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12.5px; }
 .mc-num { color: var(--texte-3); margin-left: 3px; }
 .mc-c { font: inherit; padding: 2px 6px; border-radius: 6px; border: 1px solid transparent; background: var(--carte); color: var(--texte); cursor: pointer; }
 .mc-c:hover { border-color: var(--accent); }
 .mc-c.joue { color: var(--texte-2); }
 .mc-c.actif { background: var(--accent); color: #fff; }
-.mc-actions { margin-top: 8px; }
-.mc-actions [hidden] { display: none; }
 
 .graphique { padding: 10px 12px 8px; }
 .graphique svg { width: 100%; height: 110px; display: block; cursor: pointer; border-radius: 6px; }

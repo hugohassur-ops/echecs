@@ -1,5 +1,6 @@
 // Page « Problèmes » : tactique en 2 à 5 coups (base ouverte Lichess + positions tirées de tes parties).
 import { coupAccepte, coupsATrouver, THEMES, THEMES_MENU } from './lib/problemes-logique.js';
+import { commenterEssai } from './coach.js';
 
 const ONGLETS = [
   ['classe', 'Classés'], ['theme', 'Thèmes'], ['course', 'Course'], ['serie', 'Série'],
@@ -63,6 +64,7 @@ export async function vueProblemes(vue, ctx, chemin = '') {
   // ----- état du problème en cours -----
   let pb = null, jeu = null, k = 0, joueur = 'w', debut = 0, issue = null, aide = false, rejoue = false;
   let termine = false, numeroEssai = 0; // termine : résolu ou solution montrée (pour cet essai)
+  let tentatives = 0; // chaque coup essayé (pour ne pas afficher une explication périmée)
   let surFin = () => {};
 
   function consigne(txt, cls = '') { const c = $('#pb-consigne'); c.className = 'consigne ' + cls; c.innerHTML = txt; }
@@ -106,6 +108,7 @@ export async function vueProblemes(vue, ctx, chemin = '') {
 
   async function tenter(mv) {
     if (termine) return;
+    tentatives++;
     const essaiEnCours = numeroEssai;
     const essai = new Chess(jeu.fen());
     let m;
@@ -167,10 +170,26 @@ export async function vueProblemes(vue, ctx, chemin = '') {
     const premier = !issue;
     const r = await enregistrer(false);
     if (mode === 'course' || mode === 'serie') { plateau.figer(); afficherFin(r); surFin(false); return; }
-    consigne('✗ Ce n’est pas le bon coup. Rejoue depuis cette position, « ↺ Réessayer » pour reprendre au début, ou regarde la solution.', 'ko');
+    const suite = 'Rejoue depuis cette position, « ↺ Réessayer » pour reprendre au début, ou regarde la solution.';
+    consigne(`✗ ${esc(sanFr(m.san))} n’est pas le bon coup. <span class="discret">Le coach regarde pourquoi…</span>`, 'ko');
     if (premier) afficherFin(r, '', true);
     const essai = numeroEssai;
     setTimeout(() => { if (essai === numeroEssai) { plateau.marquer(); plateau.position(jeu.fen(), { animer: false }); } }, 900);
+    // le coach : pourquoi ce coup ne marche pas (la réponse de l'adversaire, vue par le moteur)
+    const fenAvant = jeu.fen();
+    const uci = m.from + m.to + (m.promotion || '');
+    const tentative = tentatives;
+    let texte = '';
+    try {
+      const apres = new Chess(fenAvant); apres.move(m);
+      const e = await api('/api/evaluer', { method: 'POST', body: { fen: apres.fen(), profondeur: 14, multipv: 1 } });
+      const l = e.lines?.[0];
+      const traitBlanc = apres.turn() === 'w';
+      const ev = !l ? null : l.mate !== undefined ? { mate: traitBlanc ? l.mate : -l.mate } : { cp: traitBlanc ? l.cp : -l.cp };
+      texte = commenterEssai(fenAvant, uci, l?.pv || [], ev);
+    } catch {}
+    if (essai !== numeroEssai || termine || tentative !== tentatives) return; // recommencé, autre coup ou solution entre-temps
+    consigne(`${esc(texte || `✗ ${sanFr(m.san)} n’est pas le bon coup.`)} <span class="discret">${suite}</span>`, 'ko');
   }
 
   function afficherFin(r, note = '', provisoire = false) {

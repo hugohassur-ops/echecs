@@ -6,7 +6,7 @@ import { vueListeMats, vueMat, SCENARIOS } from './mats.js';
 export async function routeEntrainement(vue, ctx, chemin = '') {
   const [a, b, c, d] = chemin.split('/').filter(Boolean);
   if (a === 'ouvertures') return b ? vueOuverture(vue, ctx, b, c, d) : vueCatalogue(vue, ctx);
-  if (a === 'mats') return b ? vueMat(vue, ctx, b) : vueListeMats(vue, ctx);
+  if (a === 'mats') return b ? vueMat(vue, ctx, b, c) : vueListeMats(vue, ctx);
   if (a === 'erreurs') return vueEntrainement(vue, ctx, b || null);
   if (a) return vueEntrainement(vue, ctx, a); // ancien lien « Rejouer mes erreurs » (#/entrainement/<partie>)
   return accueil(vue, ctx);

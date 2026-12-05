@@ -109,8 +109,12 @@ async function api(url, opts = {}) {
 }
 
 // ---------- Synchro / événements ----------
+let derniereErreurSynchro = null;
 function afficherSynchro(s) {
   const el = $('#etat-synchro');
+  // iPhone : la pastille est petite, une erreur de récupération (pseudo inconnu, pas de réseau…) s'affiche en clair
+  if (window.serveurLocal && s.erreur && s.erreur !== derniereErreurSynchro && !s.enCours) toast('Récupération des parties impossible', s.erreur, { duree: 9000 });
+  derniereErreurSynchro = s.erreur || null;
   el.className = 'pastille ' + (s.erreur ? 'erreur' : s.enCours ? 'actif' : s.derniere ? 'ok' : '');
   if (s.erreur) { el.textContent = 'Synchro : ' + s.erreur; return; }
   if (s.progres && !s.historiqueComplet) { el.textContent = `Import de l'historique… ${s.progres.fait}/${s.progres.total}`; return; }
@@ -796,6 +800,10 @@ $('#btn-params').onclick = async () => {
     : 'Calibration par défaut (lance « npm run calibrer » pour l’ajuster sur tes parties).';
   $('#dlg-params').showModal();
 };
+// Valider avec la touche Entrée / « OK » du clavier = Enregistrer (et pas Annuler)
+$('#form-params').addEventListener('submit', (e) => {
+  if (!e.submitter || e.submitter.value !== 'annuler') { e.preventDefault(); $('#dlg-params').close('ok'); }
+});
 $('#dlg-params').addEventListener('close', async () => {
   if ($('#dlg-params').returnValue !== 'ok') return;
   const f = $('#form-params');

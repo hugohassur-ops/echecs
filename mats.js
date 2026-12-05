@@ -162,14 +162,21 @@ export function vueListeMats(vue, ctx) {
   <p class="discret petit-texte" style="margin-top:14px">Conseil : fais-les dans l’ordre. Deux cavaliers seuls ne peuvent pas forcer le mat : c’est pour ça qu’ils n’y sont pas.</p>`;
 }
 
-export async function vueMat(vue, ctx, id) {
+// Deux modes : « apprendre » (le bon coup est montré et expliqué à chaque coup) et « seul » (sans aide,
+// avec indices si besoin). Seul le mode « seul » compte pour les étoiles.
+export async function vueMat(vue, ctx, id, modeDemande) {
   const { api, esc, etat, Echiquier, Chess, sanFr, toast } = ctx;
   const sc = SCENARIOS.find((s) => s.id === id);
   if (!sc) { location.hash = '#/entrainement/mats'; return; }
+  const mode = modeDemande === 'seul' ? 'seul' : 'apprendre';
+  const apprendre = mode === 'apprendre';
   const theme = etat.params?.theme || 'vert';
   vue.innerHTML = `
   <div class="entete-page"><div><a class="retour" href="#/entrainement/mats">← Mats élémentaires</a><h1>${esc(sc.nom)}</h1>
-    <div class="discret">${esc(sc.sous)} · difficulté ${'●'.repeat(sc.niveau)}${'○'.repeat(5 - sc.niveau)}</div></div></div>
+    <div class="discret">${esc(sc.sous)} · difficulté ${'●'.repeat(sc.niveau)}${'○'.repeat(5 - sc.niveau)}</div></div>
+    <div class="segment" id="mt-mode">
+      <button data-v="apprendre" class="${apprendre ? 'actif' : ''}" title="Le bon coup est montré et expliqué, coup par coup">📖 Apprendre</button>
+      <button data-v="seul" class="${apprendre ? '' : 'actif'}" title="Tu mates seul, avec des indices si besoin">🎯 Je joue seul</button></div></div>
   <div class="entrainement">
     <div class="colonne-plateau theme-${theme} plateau-theme-${theme}">
       <div class="consigne" id="mt-consigne"></div>
@@ -179,12 +186,17 @@ export async function vueMat(vue, ctx, id) {
       <div class="pb-course" id="mt-compteurs"></div>
       <div id="mt-etat" class="pb-infos"></div>
       <div class="ligne-actions">
-        <button class="bouton" id="mt-indice">💡 Indice</button>
-        <button class="bouton" id="mt-annuler" title="Annuler ton dernier coup">↶ Annuler</button>
+        ${apprendre ? `
+        <button class="bouton" id="mt-annuler" title="Revenir au coup précédent">◀ Retour</button>
+        <button class="bouton" id="mt-jouer" title="Jouer le coup montré par la flèche">▶ Jouer le coup</button>` : `
+        <button class="bouton" id="mt-indice" title="Montre la pièce à jouer (compte comme un indice)">💡 Indice</button>
+        <button class="bouton" id="mt-voir" title="Montre le coup du moteur (compte comme un indice)">👁 Voir le coup</button>
+        <button class="bouton" id="mt-annuler" title="Annuler ton dernier coup">↶ Annuler</button>`}
         <button class="bouton" id="mt-reessayer" title="Reprendre cette même position depuis le début">↺ Réessayer</button>
         <span class="espace"></span>
         <button class="bouton principal" id="mt-nouvelle">Nouvelle position</button>
       </div>
+      <div id="mt-explication" class="pb-infos"></div>
       <details class="methode" open><summary>📘 La méthode</summary><ol>${sc.methode.map((m) => `<li>${esc(m)}</li>`).join('')}</ol></details>
     </aside>
   </div>`;
@@ -199,6 +211,52 @@ export async function vueMat(vue, ctx, id) {
       <div><small>Indices</small><b>${indices}</b></div><div><small>50 coups</small><b>${Math.floor((jeu?.fen().split(' ')[4] || 0) / 2)}/50</b></div>`;
   };
   const evaluer = (fen, profondeur = 16) => api('/api/evaluer', { method: 'POST', body: { fen, profondeur, multipv: 1 } });
+  $('#mt-mode').onclick = (e) => { const b = e.target.closest('button'); if (b && b.dataset.v !== mode) location.hash = `#/entrainement/mats/${sc.id}/${b.dataset.v}`; };
+  const sanDe = (fen, u) => { try { return sanFr(new Chess(fen).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); } catch { return u; } };
+
+  // ---- mode Apprendre : le bon coup (Stockfish) et pourquoi ----
+  let conseil = null; // { fen, u, mate } pour la position où c'est aux blancs de jouer
+  /** Cases où le roi noir peut aller (position où c'est aux noirs de jouer). */
+  function casesRoiNoir(fen) {
+    try {
+      const c = new Chess(fen);
+      const roi = c.board().flat().find((p) => p?.type === 'k' && p.color === 'b')?.square;
+      return roi ? c.moves({ square: roi }).length : 0;
+    } catch { return null; }
+  }
+  /** Explication simple du coup : échec, mat, cases du roi noir, rôle du roi blanc. */
+  function expliquer(fen, u) {
+    const c = new Chess(fen);
+    const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+    if (c.isCheckmate()) return 'Échec et mat : le roi noir n’a plus aucune case.';
+    const p = fen.split(' ');
+    const avant = casesRoiNoir(`${p[0]} b - - 0 1`);
+    const apres = casesRoiNoir(c.fen());
+    const parts = [];
+    if (c.inCheck()) parts.push('Échec : le roi noir doit bouger.');
+    if (m.promotion) parts.push('Le pion devient une dame : la finale est gagnée.');
+    if (avant != null && apres != null && apres < avant) parts.push(`La « boîte » du roi noir rétrécit : il passe de ${avant} à ${apres} case${apres > 1 ? 's' : ''}.`);
+    else if (m.piece === 'k') parts.push('Ton roi s’approche : il doit aider à repousser le roi noir et à protéger tes pièces.');
+    else if (avant != null && apres != null && apres === avant && !c.inCheck()) parts.push('Coup d’attente : la boîte reste fermée, et c’est au roi noir de bouger (et de reculer).');
+    if (!parts.length) parts.push('Le moteur place sa pièce là où elle restreint le roi noir sans pouvoir être prise.');
+    return parts.join(' ');
+  }
+  async function guider() {
+    if (!apprendre || fini || !jeu) return;
+    const fen = jeu.fen();
+    consigne('<span class="pion w"></span> Stockfish cherche le meilleur coup…');
+    try {
+      const e = await evaluer(fen, 18);
+      if (jeu.fen() !== fen || fini) return;
+      const l = e.lines?.[0];
+      const u = l?.pv?.[0];
+      if (!u) return;
+      conseil = { fen, u, mate: l.mate > 0 ? l.mate : null };
+      plateau.fleches([{ de: u.slice(0, 2), vers: u.slice(2, 4), couleur: '#81b64c', opacite: 0.9 }]);
+      consigne(`<span class="pion w"></span> Joue <b>${esc(sanDe(fen, u))}</b> (flèche verte)${conseil.mate ? ` · mat en ${conseil.mate}` : ''}`);
+      $('#mt-explication').innerHTML = `<div class="ov-ecart"><b>Pourquoi ${esc(sanDe(fen, u))} ?</b> ${esc(expliquer(fen, u))}</div>`;
+    } catch { consigne('Moteur indisponible : réessaie dans un instant.', 'ko'); }
+  }
 
   async function nouvelle() {
     fini = false; coups = 0; indices = 0; historique = []; optimum = null;
@@ -224,10 +282,11 @@ export async function vueMat(vue, ctx, id) {
     fini = false; coups = 0; indices = 0; historique = [];
     jeu = new Chess(fenDepart);
     plateau.position(fenDepart, { animer: false }); plateau.surbrillance(); plateau.marquer(); plateau.fleches([]);
-    $('#mt-etat').innerHTML = '';
+    $('#mt-etat').innerHTML = ''; $('#mt-explication').innerHTML = '';
     compteurs();
     consigne('<span class="pion w"></span> Les blancs jouent : <b>mate le roi noir</b>');
     jouable();
+    guider();
   }
 
   function jouable() {
@@ -235,7 +294,12 @@ export async function vueMat(vue, ctx, id) {
   }
 
   function terminer(ok, msg) {
-    fini = true; plateau.figer();
+    fini = true; plateau.figer(); plateau.fleches([]); $('#mt-explication').innerHTML = '';
+    if (ok && apprendre) {
+      consigne(`✓ Échec et mat en <b>${coups}</b> coup${coups > 1 ? 's' : ''} !`, 'ok');
+      $('#mt-etat').innerHTML = `<div class="ex-retour ok">Tu as suivi la méthode jusqu’au mat. Refais-en une ou deux, puis essaie <a href="#/entrainement/mats/${sc.id}/seul">🎯 Je joue seul</a> pour gagner tes étoiles.</div>`;
+      return;
+    }
     if (ok) {
       const e = etoiles(coups, optimum, indices, sc.maxTheorique);
       const p = lireProgres();
@@ -252,8 +316,18 @@ export async function vueMat(vue, ctx, id) {
 
   async function jouer(mv) {
     if (fini || reflexion) return;
+    // Apprendre : on joue le coup montré (un autre coup est refusé, avec la raison)
+    if (apprendre && conseil && conseil.fen === jeu.fen()) {
+      const u = mv.from + mv.to + (mv.promotion && conseil.u[4] ? mv.promotion : '');
+      if (u.slice(0, 4) !== conseil.u.slice(0, 4)) {
+        consigne(`✗ Pas celui-là : joue <b>${esc(sanDe(conseil.fen, conseil.u))}</b> (flèche verte). Lis le « pourquoi » juste dessous.`, 'ko');
+        return;
+      }
+      mv = { from: conseil.u.slice(0, 2), to: conseil.u.slice(2, 4), promotion: conseil.u[4] };
+    }
     let m;
     try { m = jeu.move(mv); } catch { return; }
+    conseil = null;
     historique.push(m);
     coups++;
     plateau.position(jeu.fen()); plateau.surbrillance(m.from, m.to); plateau.fleches([]);
@@ -285,18 +359,36 @@ export async function vueMat(vue, ctx, id) {
       return terminer(false, jeu.isInsufficientMaterial() ? 'Le roi noir a pris ta pièce : matériel insuffisant, partie nulle.' : 'Partie nulle.');
     }
     consigne(`<span class="pion w"></span> À toi : <b>${jeu.inCheck() ? 'tu es en échec !' : 'continue'}</b>`);
+    guider();
   }
 
-  $('#mt-indice').onclick = async () => {
-    if (fini || reflexion || !jeu) return;
-    indices++; compteurs();
+  // Je joue seul : « Indice » montre la pièce à jouer, « Voir le coup » le coup entier (les deux comptent)
+  async function coupDuMoteur() {
+    if (fini || reflexion || !jeu) return null;
     const e = await evaluer(jeu.fen(), 18);
-    const u = e.lines?.[0]?.pv?.[0];
-    if (u) {
+    return e.lines?.[0]?.pv?.[0] || null;
+  }
+  if (!apprendre) {
+    $('#mt-indice').onclick = async () => {
+      const u = await coupDuMoteur();
+      if (!u) return;
+      indices++; compteurs();
+      plateau.surbrillance(u.slice(0, 2));
+      consigne('💡 La pièce à jouer est en surbrillance.');
+    };
+    $('#mt-voir').onclick = async () => {
+      const u = await coupDuMoteur();
+      if (!u) return;
+      indices++; compteurs();
       plateau.fleches([{ de: u.slice(0, 2), vers: u.slice(2, 4), couleur: '#81b64c', opacite: 0.9 }]);
-      try { toast('Indice', `Le moteur joue ${sanFr(new Chess(jeu.fen()).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san)}.`, { duree: 3000 }); } catch {}
-    }
-  };
+      consigne(`👁 Le moteur joue <b>${esc(sanDe(jeu.fen(), u))}</b> : ${esc(expliquer(jeu.fen(), u))}`);
+    };
+  } else {
+    $('#mt-jouer').onclick = () => {
+      if (!conseil || fini || reflexion || conseil.fen !== jeu.fen()) return;
+      jouer({ from: conseil.u.slice(0, 2), to: conseil.u.slice(2, 4), promotion: conseil.u[4] });
+    };
+  }
   $('#mt-annuler').onclick = () => {
     if (reflexion || historique.length < 1) return;
     // annule la réponse noire puis ton coup
@@ -304,9 +396,11 @@ export async function vueMat(vue, ctx, id) {
     jeu.undo(); historique.pop(); coups = Math.max(0, coups - 1); fini = false;
     plateau.position(jeu.fen()); plateau.surbrillance(); plateau.fleches([]);
     consigne('<span class="pion w"></span> Coup annulé : à toi.');
-    $('#mt-etat').innerHTML = '';
-    compteurs(); jouable();
+    $('#mt-etat').innerHTML = ''; $('#mt-explication').innerHTML = '';
+    conseil = null;
+    compteurs(); jouable(); guider();
   };
   $('#mt-nouvelle').onclick = nouvelle;
+  $('#mt-reessayer').onclick = () => { if (!reflexion) { conseil = null; reprendre(); } };
   await nouvelle();
 }

@@ -59,7 +59,7 @@
     <form method="dialog" id="form-params">
       <h2>Paramètres</h2>
       <div class="grille-form">
-        <label>Pseudo chess.com <input name="pseudo" autocomplete="off" spellcheck="false"></label>
+        <label>Pseudo chess.com <span class="discret">(majuscules ou minuscules : c'est pareil)</span> <input name="pseudo" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
         <label>Thème du plateau
           <select name="theme">
             <option value="vert">Vert tournoi</option>
@@ -86,8 +86,10 @@
       <p class="discret" id="info-moteur"></p>
       <div class="ligne-actions">
         <span class="espace"></span>
-        <button class="bouton fantome" value="annuler">Annuler</button>
-        <button class="bouton principal" value="ok">Enregistrer</button>
+        <!-- « Enregistrer » en premier dans le code : la touche Entrée / « OK » du clavier enregistre
+             (sinon elle déclenchait « Annuler », le premier bouton) ; l'ordre affiché reste Annuler, Enregistrer -->
+        <button class="bouton principal" value="ok" style="order: 2">Enregistrer</button>
+        <button class="bouton fantome" value="annuler" style="order: 1">Annuler</button>
       </div>
     </form>
   </dialog>

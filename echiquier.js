@@ -1,5 +1,6 @@
 // Échiquier : grille 8×8 de cases égales + pièces SVG en position absolue + flèches.
 import { PIECES } from './pieces.js';
+import { sonEntre } from './sons.js';
 
 const COLONNES = 'abcdefgh';
 
@@ -263,6 +264,9 @@ export class Echiquier {
     // un coup a été joué (ou on change de position) : tes flèches de réflexion disparaissent
     const placement = fen.split(' ')[0];
     if (this._placement && placement !== this._placement) this.effacerAnnotations();
+    // bruitage du coup (un saut de plusieurs coups reste silencieux)
+    if (animer && this._fen && !this.silencieux) sonEntre(this._fen, fen);
+    this._fen = fen;
     this._placement = placement;
     this.racine.classList.toggle('sans-anim', !animer);
     const cibles = lirePlacement(fen);

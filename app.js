@@ -5,6 +5,7 @@ import { Echiquier } from './echiquier.js';
 import { graphique } from './graphique.js';
 import { expliquer } from './explications.js';
 import { commenter } from './coach.js';
+import { dire as direVoix, taire as taireVoix, reglagesSon, jouerSon } from './sons.js';
 import { vueStatistiques } from './statistiques.js';
 import { routeEntrainement } from './entrainement.js';
 import { PIECES } from './pieces.js';
@@ -718,12 +719,16 @@ class VuePartie {
   afficherCoach(co, m, ply) {
     const zones = document.querySelectorAll('.coach');
     if (!co) {
+      taireVoix();
       // coup de l'adversaire (ou début de partie) : une ligne courte
       const html = m ? `<div class="coach-ligne ton-neutre">${iconeCat(m.categorie)}<span><b>Coup de l’adversaire : ${esc(sanFr(m.san))}</b> (${esc(CAT[m.categorie].nom.toLowerCase())}).${['erreur', 'gaffe', 'manque'].includes(m.categorie) ? ' À toi d’en profiter : regarde le coup suivant.' : ''}</span></div>` : '';
       zones.forEach((z) => { z.innerHTML = html; });
       return;
     }
     const mc = co.mieux;
+    // la voix du coach : quand un meilleur coup existait, elle dit le commentaire et ce que ce coup permettait
+    if (mc) direVoix([co.titre, co.pourquoi, mc.phrase].filter(Boolean).join(' '));
+    else taireVoix();
     const html = `<div class="coach-ligne ton-${co.ton}">${iconeCat(m.categorie)}<span><b>${esc(co.titre)}</b>${co.pourquoi ? ` ${esc(co.pourquoi)}` : ''}</span></div>
       ${mc ? `<div class="coach-mieux">
         <div class="coach-mieux-texte">💡 ${esc(mc.phrase)} <span class="mc-evals" title="Évaluation avec le meilleur coup, puis après ton coup"><span class="mc-ev bon">${esc(mc.evMeilleur)}</span> / <span class="mc-ev">${esc(mc.evJoue)}</span></span></div>
@@ -816,6 +821,7 @@ document.addEventListener('keydown', (e) => { if (vueCourante === 'partie' && vu
 
 // ---------- Routage ----------
 async function route() {
+  taireVoix(); // on change d'écran : la voix du coach s'arrête
   const h = location.hash;
   const m = h.match(/^#\/partie\/([\w-]+)/);
   const mc = h.match(/^#\/chesscom\/(\d+)/);
@@ -899,6 +905,8 @@ $('#btn-params').onclick = async () => {
     if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
   }
   f.elements.threads.max = etat.coeurs;
+  // sons et voix : réglés pour cet appareil (pas envoyés au serveur)
+  f.elements.sons.checked = reglagesSon.sons; f.elements.voix.checked = reglagesSon.voix;
   const maj = () => { $('#val-prof').textContent = f.elements.profondeur.value; $('#val-threads').textContent = f.elements.threads.value; };
   f.elements.profondeur.oninput = maj; f.elements.threads.oninput = maj; maj();
   const c = etat.calib;
@@ -916,6 +924,8 @@ $('#dlg-params').addEventListener('close', async () => {
   const f = $('#form-params');
   const body = Object.fromEntries(['pseudo', 'theme', 'profondeur', 'multipv', 'threads', 'intervalleSynchro', 'contact'].map((k) => [k, f.elements[k].value]));
   body.analyseAuto = f.elements.analyseAuto.checked;
+  reglagesSon.sons = f.elements.sons.checked; reglagesSon.voix = f.elements.voix.checked;
+  if (reglagesSon.sons) jouerSon('coup'); // petit essai du son
   const { params } = await api('/api/parametres', { method: 'POST', body });
   etat.params = params;
   await chargerParties();

@@ -1,6 +1,7 @@
 // Page « Problèmes » : tactique en 2 à 5 coups (base ouverte Lichess + positions tirées de tes parties).
 import { coupAccepte, coupsATrouver, THEMES, THEMES_MENU } from './lib/problemes-logique.js';
 import { commenterEssai } from './coach.js';
+import { jouerSon } from './sons.js';
 
 const ONGLETS = [
   ['classe', 'Classés'], ['theme', 'Thèmes'], ['course', 'Course'], ['serie', 'Série'],
@@ -167,6 +168,7 @@ export async function vueProblemes(vue, ctx, chemin = '') {
   async function rater(m) {
     plateau.position(jeu.fen(), { animer: false });
     plateau.marquer(m.to, '✗', '#fa412d');
+    jouerSon('erreur');
     const premier = !issue;
     const r = await enregistrer(false);
     if (mode === 'course' || mode === 'serie') { plateau.figer(); afficherFin(r); surFin(false); return; }

@@ -196,31 +196,42 @@ function mesParties() {
   return etat.parties.filter((p) => p.source === 'import' || [p.blancs, p.noirs].some((u) => u?.toLowerCase() === moi));
 }
 
+/** Lundi 0 h (heure locale) de la semaine en cours : les compteurs de l'accueil repartent de zéro chaque lundi. */
+function debutSemaine(d = new Date()) {
+  const l = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  l.setDate(l.getDate() - ((l.getDay() + 6) % 7)); // dimanche = 6 jours après lundi
+  return l;
+}
+
 function rendreStats(parties) {
-  const vues = parties.filter((p) => p.source !== 'import').map((p) => ({ p, v: pointDeVue(p) }));
+  const toutesVues = parties.filter((p) => p.source !== 'import').map((p) => ({ p, v: pointDeVue(p) }));
+  // parties, bilan et précision : semaine en cours seulement (du lundi au lundi) ; classements : toujours le dernier connu
+  const lundi = debutSemaine();
+  const vues = toutesVues.filter(({ p }) => p.end_time * 1000 >= lundi.getTime());
   const n = vues.length || 1;
   const c = { v: 0, n: 0, d: 0 };
   vues.forEach(({ v }) => c[v.issue]++);
   const ici = vues.filter(({ v }) => v.accIci != null);
   const cc = vues.filter(({ v }) => v.accCc != null);
+  const depuis = lundi.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const moy = (l, k) => (l.length ? l.reduce((a, x) => a + x.v[k], 0) / l.length : null);
   const classement = {};
-  for (const { p, v } of vues) if (!(p.time_class in classement) && v.monElo) classement[p.time_class] = v.monElo;
+  for (const { p, v } of toutesVues) if (!(p.time_class in classement) && v.monElo) classement[p.time_class] = v.monElo;
   const pct = (x) => Math.round((100 * x) / n);
   return `
   <section class="stats">
-    <div class="stat"><div class="lib">Parties</div><div class="val">${vues.length}</div>
-      <div class="sous">${ici.length} analysées en local</div></div>
-    <div class="stat"><div class="lib">Bilan</div>
+    <div class="stat"><div class="lib">Parties cette semaine</div><div class="val">${vues.length}</div>
+      <div class="sous">depuis ${depuis} · ${ici.length} analysée${ici.length > 1 ? 's' : ''}</div></div>
+    <div class="stat"><div class="lib">Bilan de la semaine</div>
       <div class="val">${pct(c.v)} %<span class="discret" style="font-size:14px;font-weight:600"> de victoires</span></div>
       <div class="barre-vnd"><span style="width:${pct(c.v)}%;background:var(--victoire)"></span><span style="width:${pct(c.n)}%;background:var(--nulle)"></span><span style="width:${pct(c.d)}%;background:var(--defaite)"></span></div>
       <div class="sous">${c.v} V · ${c.n} N · ${c.d} D</div></div>
-    <div class="stat"><div class="lib">Précision moyenne</div>
+    <div class="stat"><div class="lib">Précision de la semaine</div>
       <div class="val">${moy(ici, 'accIci') != null ? nf1.format(moy(ici, 'accIci')) : '—'}</div>
       <div class="sous">chess.com : ${moy(cc, 'accCc') != null ? nf1.format(moy(cc, 'accCc')) : '—'} (${cc.length} revues)</div></div>
     ${['rapid', 'blitz', 'bullet', 'daily'].filter((k) => classement[k]).map((k) => `
     <div class="stat"><div class="lib">Classement ${CADENCES[k].toLowerCase()}</div><div class="val">${classement[k]}</div>
-      <div class="sous">${vues.filter(({ p }) => p.time_class === k).length} parties</div></div>`).join('')}
+      <div class="sous">${toutesVues.filter(({ p }) => p.time_class === k).length} parties au total</div></div>`).join('')}
   </section>`;
 }
 

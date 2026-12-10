@@ -1,7 +1,7 @@
 // Page « Problèmes » : tactique en 2 à 5 coups (base ouverte Lichess + positions tirées de tes parties).
 import { coupAccepte, coupsATrouver, THEMES, THEMES_MENU } from './lib/problemes-logique.js';
-import { commenterEssai } from './coach.js';
-import { jouerSon } from './sons.js';
+import { commenterEssai, commenterBonCoup, oralThemes } from './coach.js';
+import { jouerSon, dire as direVoix, taire as taireVoix } from './sons.js';
 
 const ONGLETS = [
   ['classe', 'Classés'], ['theme', 'Thèmes'], ['course', 'Course'], ['serie', 'Série'],
@@ -87,6 +87,7 @@ export async function vueProblemes(vue, ctx, chemin = '') {
 
   // remet le problème à son début (sans changer le résultat déjà enregistré : un problème raté le reste)
   function demarrer(p) {
+    taireVoix();
     k = 0; termine = false;
     jeu = new Chess(p.fen);
     joueur = jeu.turn() === 'w' ? 'b' : 'w'; // le joueur répond au 1er coup (celui de l'adversaire)
@@ -153,6 +154,17 @@ export async function vueProblemes(vue, ctx, chemin = '') {
     try { return await api('/api/problemes/resultat', { method: 'POST', body: { id: pb.id, reussi: reussi && !aide, mode: modeEnr, tempsMs: Date.now() - debut } }); } catch { return null; }
   }
 
+  /** Explication orale d'un problème : le coup clé (le premier coup à trouver) et le thème. */
+  function oralReussite(prefixe = 'Bravo !') {
+    try {
+      const depart = new Chess(pb.fen);
+      const u0 = pb.coups[0];
+      depart.move({ from: u0.slice(0, 2), to: u0.slice(2, 4), promotion: u0[4] });
+      const cle = commenterBonCoup(depart.fen(), pb.coups[1]);
+      return [prefixe, cle.oral, oralThemes(pb.themes, pb.id)].filter(Boolean).join(' ');
+    } catch { return prefixe; }
+  }
+
   async function reussir(alternatif) {
     plateau.figer();
     termine = true;
@@ -162,6 +174,7 @@ export async function vueProblemes(vue, ctx, chemin = '') {
     issue = dejaRate ? 'rate' : 'reussi';
     consigne(dejaReussi ? '✓ Encore réussi !' : dejaRate || aide ? '✓ Résolu (après une erreur ou un indice)' : '✓ Bravo, problème réussi !', 'ok');
     afficherFin(r, alternatif ? 'Coup gagnant différent de la ligne du moteur, mais tout aussi bon.' : '');
+    if (mode !== 'course' && mode !== 'serie') direVoix(oralReussite());
     surFin(!dejaRate && !aide);
   }
 
@@ -181,17 +194,18 @@ export async function vueProblemes(vue, ctx, chemin = '') {
     const fenAvant = jeu.fen();
     const uci = m.from + m.to + (m.promotion || '');
     const tentative = tentatives;
-    let texte = '';
+    let texte = '', oral = '';
     try {
       const apres = new Chess(fenAvant); apres.move(m);
       const e = await api('/api/evaluer', { method: 'POST', body: { fen: apres.fen(), profondeur: 14, multipv: 1 } });
       const l = e.lines?.[0];
       const traitBlanc = apres.turn() === 'w';
       const ev = !l ? null : l.mate !== undefined ? { mate: traitBlanc ? l.mate : -l.mate } : { cp: traitBlanc ? l.cp : -l.cp };
-      texte = commenterEssai(fenAvant, uci, l?.pv || [], ev);
+      ({ texte, oral } = commenterEssai(fenAvant, uci, l?.pv || [], ev));
     } catch {}
     if (essai !== numeroEssai || termine || tentative !== tentatives) return; // recommencé, autre coup ou solution entre-temps
     consigne(`${esc(texte || `✗ ${sanFr(m.san)} n’est pas le bon coup.`)} <span class="discret">${suite}</span>`, 'ko');
+    if (mode !== 'course' && mode !== 'serie') direVoix(oral || texte); // la voix du coach approfondit l'explication
   }
 
   function afficherFin(r, note = '', provisoire = false) {
@@ -222,7 +236,7 @@ export async function vueProblemes(vue, ctx, chemin = '') {
     const essai = numeroEssai;
     const pas = () => {
       if (essai !== numeroEssai) return; // « Réessayer » pendant l'animation
-      if (i >= reste.length) { consigne(`Solution : <b>${esc(sans.join(' '))}</b> · « ↺ Réessayer » pour la rejouer toi-même`, ''); afficherFin(null); return; }
+      if (i >= reste.length) { consigne(`Solution : <b>${esc(sans.join(' '))}</b> · « ↺ Réessayer » pour la rejouer toi-même`, ''); afficherFin(null); direVoix(oralReussite('Voici la solution.')); return; }
       const m = jouerUci(reste[i++]);
       sans.push(sanFr(m.san));
       consigne(`Solution : <b>${esc(sans.join(' '))}</b>`, '');

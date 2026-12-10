@@ -1,6 +1,8 @@
 // Page « Entraînement » : accueil (ouvertures, mats élémentaires, tes erreurs) et exercice « Tes erreurs ».
 import { vueCatalogue, vueOuverture } from './ouvertures.js';
 import { vueListeMats, vueMat, SCENARIOS } from './mats.js';
+import { commenterEssai, commenterBonCoup } from './coach.js';
+import { dire as direVoix, jouerSon } from './sons.js';
 
 /** Aiguillage : #/entrainement[/ouvertures[/id[/camp[/mode]]] | /mats[/id] | /erreurs[/partie]] */
 export async function routeEntrainement(vue, ctx, chemin = '') {
@@ -147,12 +149,16 @@ export async function vueEntrainement(vue, ctx, partieId) {
       plateau.figer();
       plateau.marquer(m.to, '★', '#81b64c');
       retour.className = 'ex-retour ok';
-      retour.innerHTML = `<b>Bravo !</b> ${txt}<div class="ligne-pv">${esc(ligneSan(ex.fen, ex.pv))}</div>`;
+      const bon = commenterBonCoup(ex.fen, uci);
+      retour.innerHTML = `<b>Bravo !</b> ${txt}${bon.texte ? ` ${esc(bon.texte)}` : ''}<div class="ligne-pv">${esc(ligneSan(ex.fen, ex.pv))}</div>`;
+      direVoix(['Bravo !', txt.replace(/<[^>]+>/g, ''), bon.oral].filter(Boolean).join(' '));
     };
     if (uci === ex.meilleur) { bravo(`${esc(sanFr(m.san))} est le meilleur coup.`); noter(true); return; }
     if (uci === ex.joue) {
       retour.className = 'ex-retour ko';
       retour.innerHTML = `C’est le coup joué dans la partie (${esc(sanFr(m.san))}) : cherche mieux !`;
+      jouerSon('erreur');
+      direVoix(`C’est le coup que tu as joué dans la partie. Il y avait mieux : cherche un coup plus fort, en regardant d’abord les échecs, les prises et les menaces.`);
       noter(false);
       setTimeout(() => { if (liste[k] === ex) { plateau.position(ex.fen); plateau.surbrillance(); } }, 1200);
       return;
@@ -170,7 +176,13 @@ export async function vueEntrainement(vue, ctx, partieId) {
       const perte = Math.max(0, wBest - wJoue);
       if (perte <= 2) { bravo(`${esc(sanFr(m.san))} est aussi bon que le coup du moteur.`); noter(true); return; }
       retour.className = 'ex-retour ko';
-      retour.innerHTML = `${esc(sanFr(m.san))} n’est pas le bon coup (perte : ${nf1.format(perte)} points de gain attendu). Réessaie ou regarde la solution.`;
+      const l = apres.lines?.[0];
+      const traitBlanc = c.turn() === 'w';
+      const ev = !l ? null : l.mate !== undefined ? { mate: traitBlanc ? l.mate : -l.mate } : { cp: traitBlanc ? l.cp : -l.cp };
+      const coach = commenterEssai(ex.fen, uci, l?.pv || [], ev);
+      retour.innerHTML = `${esc(coach.texte || `${sanFr(m.san)} n’est pas le bon coup.`)} <span class="discret">(perte : ${nf1.format(perte)} points de gain attendu) Réessaie ou regarde la solution.</span>`;
+      jouerSon('erreur');
+      direVoix(coach.oral || coach.texte);
       noter(false);
       setTimeout(() => { if (liste[k] === ex) { plateau.position(ex.fen); plateau.surbrillance(); } }, 1400);
     } catch { retour.textContent = 'Impossible de vérifier ce coup (serveur occupé ?).'; }
@@ -190,7 +202,9 @@ export async function vueEntrainement(vue, ctx, partieId) {
     plateau.position(ex.fen);
     plateau.fleches([{ de: ex.meilleur.slice(0, 2), vers: ex.meilleur.slice(2, 4), couleur: '#81b64c' }]);
     $('#ex-retour').className = 'ex-retour';
-    $('#ex-retour').innerHTML = `Solution : <div class="ligne-pv">${esc(ligneSan(ex.fen, ex.pv))}</div>`;
+    const bon = commenterBonCoup(ex.fen, ex.meilleur);
+    $('#ex-retour').innerHTML = `Solution : ${bon.texte ? esc(bon.texte) : ''}<div class="ligne-pv">${esc(ligneSan(ex.fen, ex.pv))}</div>`;
+    direVoix(['Voici la solution.', bon.oral].filter(Boolean).join(' '));
   };
   $('#ex-suivant').onclick = () => {
     if (k < liste.length - 1) { k++; afficher(); return; }

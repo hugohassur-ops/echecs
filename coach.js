@@ -125,9 +125,11 @@ export const PHRASES = {
 };
 
 /** Choix d'une phrase : toujours la même pour un même coup, mais variée d'un coup à l'autre. */
+let journal = null; // clés de phrases utilisées pendant un commentaire (→ motif pour l'explication orale)
 function dire(cle, vars = {}, graine = '') {
   const choix = PHRASES[cle];
   if (!choix) return '';
+  journal?.push({ cle, x: vars.x || '' });
   let h = 0;
   for (const ch of cle + graine) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const modele = choix[h % choix.length];
@@ -482,6 +484,128 @@ function phraseMieux(m, fenAvant, graine) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Pédagogie (pour la voix du coach) : ce qu'est le motif, et le réflexe à prendre
+// ---------------------------------------------------------------------------------------------
+const MOTIF_DE = {
+  pqFourchette: 'fourchette', fourchetteMoi: 'fourchette', mieuxFourchette: 'fourchette',
+  pqEnfilade: 'enfilade', enfiladeMoi: 'enfilade', mieuxEnfilade: 'enfilade',
+  pqClouage: 'clouage', clouageMoi: 'clouage', mieuxClouage: 'clouage',
+  pqClouageAbs: 'clouageAbs', clouageAbsMoi: 'clouageAbs',
+  pqDecouverte: 'decouverte', decouverteMoi: 'decouverte', mieuxDecouverte: 'decouverte',
+  pqEchecDecouverte: 'echecDecouverte', echecDecouverteMoi: 'echecDecouverte',
+  pqEchecDouble: 'echecDouble', echecDoubleMoi: 'echecDouble',
+  pqEnPrise: 'enPrise', pqDefenseur: 'defenseur', pqNonSauve: 'nonSauve', pqMauvaisEchange: 'mauvaisEchange',
+  pqPromotion: 'promotion', promotion: 'promotion',
+  permetMat: 'mat', permetMat1: 'mat', faitMat: 'mat', faitMatType: 'mat', mieuxMat: 'mat', mieuxMatN: 'mat', pqMatType: 'mat',
+  pat: 'pat', mieuxPerpetuel: 'perpetuel', roque: 'roque', mieuxRoque: 'roque',
+  developpe: 'developpement', mieuxDeveloppe: 'developpement', centre: 'centre', colonneOuverte: 'colonne',
+  prise: 'prise', mieuxPrend: 'prise', mieuxGagne: 'gain', protege: 'protection', fuite: 'protection', mieuxProtege: 'protection', mieuxFuite: 'protection',
+  attaque: 'menace', mieuxAttaque: 'menace', echecAttaque: 'menace', seulBon: 'seulBon', brillant: 'sacrifice',
+  perd: 'materiel', perdFinale: 'materiel', pqSuite: 'materiel', mieuxEvite: 'materiel', pqReponse: 'initiative',
+  posRoque: 'posRoque', posRoqueAffaibli: 'posRoqueAffaibli', posDameTot: 'posDameTot', posBord: 'posBord',
+  posDeveloppement: 'developpement', posInitiative: 'initiative', manque: 'manque',
+};
+// motifs « forts » (tactiques) : ils passent avant les autres pour l'explication
+const TACTIQUES = ['mat', 'pat', 'echecDouble', 'echecDecouverte', 'fourchette', 'enfilade', 'clouageAbs', 'clouage', 'decouverte',
+  'defenseur', 'enPrise', 'nonSauve', 'mauvaisEchange', 'promotion', 'perpetuel', 'sacrifice'];
+
+/** Ce qu'est le motif, expliqué simplement. */
+export const DEFINITIONS = {
+  fourchette: ['Une fourchette, c’est une seule pièce qui attaque deux cibles en même temps : l’adversaire ne peut en sauver qu’une, et l’autre tombe.',
+    'Dans une fourchette, une pièce menace deux choses à la fois. Comme on ne joue qu’un coup, on ne peut pas tout protéger.'],
+  enfilade: ['Une enfilade, c’est une attaque sur une pièce importante alignée devant une autre : quand la première s’écarte, celle de derrière est prise.',
+    'L’enfilade ressemble à un clouage à l’envers : la pièce la plus précieuse est devant, elle doit fuir, et celle qui est derrière tombe.'],
+  clouage: ['Une pièce clouée ne peut pas bouger sans exposer une pièce plus importante derrière elle, sur la même ligne.',
+    'Le clouage paralyse une pièce : si elle bouge, la pièce plus précieuse qu’elle protège derrière elle est prise.'],
+  clouageAbs: ['Quand la pièce derrière est le roi, le clouage est absolu : la pièce clouée n’a même pas le droit de bouger, puisque le roi serait en échec.'],
+  decouverte: ['Dans une attaque à la découverte, une pièce se déplace et libère la ligne d’une autre pièce qui attaque à son tour : deux menaces en un seul coup.'],
+  echecDecouverte: ['Un échec à la découverte est très fort : la pièce qui bouge peut aller où elle veut, prendre ou menacer, pendant que l’autre donne échec.'],
+  echecDouble: ['Avec un échec double, deux pièces donnent échec en même temps : on ne peut ni prendre les deux ni s’interposer, le roi est obligé de bouger.'],
+  enPrise: ['Une pièce en prise, c’est une pièce attaquée et pas assez défendue : l’adversaire peut la prendre sans rien perdre.'],
+  defenseur: ['En déplaçant une pièce, on oublie parfois qu’elle protégeait une autre pièce. Le coup retire un défenseur, et la pièce qu’il gardait devient une cible.'],
+  nonSauve: ['Quand une de tes pièces est attaquée, il faut d’abord régler la menace : la déplacer, la protéger, ou jouer une menace encore plus forte.'],
+  mauvaisEchange: ['Retiens la valeur des pièces : pion 1, cavalier et fou 3, tour 5, dame 9. Prendre une petite pièce avec une grosse qui se fait reprendre, c’est perdre au change.'],
+  promotion: ['Un pion qui atteint la dernière rangée se transforme, presque toujours en dame. Un pion passé, que plus aucun pion ne peut arrêter, est donc très dangereux.'],
+  mat: ['L’échec et mat, c’est quand le roi est attaqué et ne peut plus échapper à l’échec : la partie est finie, quel que soit le matériel.'],
+  pat: ['Le pat, c’est quand le camp qui doit jouer n’a aucun coup légal sans être en échec : la partie est nulle. Quand tu gagnes, laisse toujours une case de fuite au roi adverse.'],
+  perpetuel: ['L’échec perpétuel, c’est une série d’échecs que l’adversaire ne peut pas éviter : la partie est nulle. C’est une ressource précieuse quand on est moins bien.'],
+  sacrifice: ['Un sacrifice, c’est donner du matériel volontairement pour obtenir quelque chose de plus grand : une attaque, un mat ou plus de matériel ensuite.'],
+  roque: ['Le roque met ton roi à l’abri derrière ses pions et rapproche ta tour du centre, en un seul coup.'],
+  developpement: ['Développer, c’est sortir ses cavaliers et ses fous de la première rangée : des pièces actives contrôlent plus de cases et préparent le roque.'],
+  centre: ['Les cases du centre, d4, e4, d5 et e5, sont les plus importantes : les contrôler donne de l’espace à tes pièces et les rend plus mobiles.'],
+  colonne: ['Une colonne ouverte, sans pion, est l’autoroute des tours : de là, elles pénètrent dans le camp adverse.'],
+  posRoque: ['Tant que ton roi n’a pas bougé, tu peux roquer. Une fois qu’il a bougé, ce droit est perdu pour toute la partie, et ton roi reste souvent exposé au centre.'],
+  posRoqueAffaibli: ['Les pions devant ton roi roqué sont son bouclier. Les avancer crée des trous et des diagonales ouvertes que les pièces adverses peuvent utiliser.'],
+  posDameTot: ['La dame est ta pièce la plus précieuse. Sortie trop tôt, elle se fait chasser par les pièces adverses, qui se développent en gagnant du temps.'],
+  posBord: ['Un cavalier au centre contrôle jusqu’à huit cases ; au bord, seulement quatre, et dans un coin deux. D’où le dicton : cavalier au bord, cavalier mort.'],
+  initiative: ['Avoir l’initiative, c’est être celui qui menace : l’adversaire doit répondre à tes idées au lieu de jouer les siennes.'],
+  manque: ['Quand l’adversaire fait une faute, il faut savoir la punir : cherche toujours ce que son dernier coup a laissé sans protection.'],
+};
+/** Le réflexe à prendre, pour ne plus refaire la faute. */
+export const CONSEILS = {
+  fourchette: ['Avant chaque coup, vérifie si une pièce adverse peut attaquer deux de tes pièces à la fois, surtout ton roi et ta dame.', 'Méfie-toi quand ton roi, ta dame et tes tours sont à un saut de cavalier les uns des autres.'],
+  enfilade: ['Évite d’aligner ton roi ou ta dame avec une autre pièce sur une ligne, une colonne ou une diagonale ouverte.'],
+  clouage: ['Avant de jouer, repère les fous, tours et dames adverses alignés sur tes pièces : une pièce clouée ne défend plus rien.'],
+  clouageAbs: ['Fais attention aux pièces placées entre ton roi et un fou, une tour ou une dame adverses.'],
+  decouverte: ['Quand une pièce adverse est devant un fou, une tour ou une dame qui vise une de tes pièces, attends-toi à une attaque à la découverte.'],
+  echecDecouverte: ['Si ton roi est sur la même ligne qu’une pièce adverse à longue portée, même cachée derrière une autre pièce, sois sur tes gardes.'],
+  echecDouble: ['Garde ton roi à l’abri des lignes ouvertes et des sauts de cavalier : un échec double est souvent décisif.'],
+  enPrise: ['Avant de lâcher ta pièce, pose-toi deux questions : la case est-elle protégée, et qu’est-ce que mon adversaire peut prendre après mon coup ?'],
+  defenseur: ['Avant de déplacer une pièce, demande-toi ce qu’elle protégeait.'],
+  nonSauve: ['À chaque coup adverse, demande-toi d’abord : qu’est-ce qu’il menace ?'],
+  mauvaisEchange: ['Avant de prendre, compte : qu’est-ce que je gagne, et qu’est-ce que je perds si ma pièce est reprise ?'],
+  promotion: ['Surveille les pions passés : bloque-les avec une pièce, de préférence un cavalier ou ton roi.'],
+  mat: ['Avant chaque coup, vérifie les échecs que l’adversaire peut donner : ce sont ses coups les plus dangereux.', 'Pense à donner de l’air à ton roi, avec un coup de pion comme h3 ou h6, pour éviter le mat du couloir.'],
+  pat: ['Quand tu as un gros avantage, vérifie à chaque coup que le roi adverse a encore un coup légal.'],
+  materiel: ['Prends l’habitude de regarder toutes les prises et tous les échecs possibles pour les deux camps avant de jouer.'],
+  initiative: ['Cherche des coups actifs : un développement, une menace, une colonne ouverte, plutôt qu’un coup d’attente.'],
+  posRoque: ['Roque tôt, en général dans les dix premiers coups.'],
+  posRoqueAffaibli: ['Après avoir roqué, ne touche pas aux pions devant ton roi sans une bonne raison.'],
+  posDameTot: ['Sors d’abord tes cavaliers et tes fous, la dame ensuite.'],
+  posBord: ['Place tes cavaliers vers le centre, en c3, f3, c6 ou f6.'],
+  developpement: ['Dans l’ouverture : un coup, une pièce développée, et le roque rapidement.'],
+  manque: ['Après chaque coup adverse, demande-toi : qu’a-t-il laissé sans défense ?'],
+};
+const choisir = (liste, graine) => { let h = 0; for (const ch of graine) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return liste[h % liste.length]; };
+function motifPrincipal(entrees) {
+  const motifs = entrees.map((e) => MOTIF_DE[e.cle]).filter(Boolean);
+  return motifs.find((x) => TACTIQUES.includes(x)) || motifs[0] || null;
+}
+function nomDuMat(entrees) {
+  const x = entrees.map((e) => e.x).find((v) => /mat (du|à|par)/.test(v)) || '';
+  if (/couloir/.test(x)) return 'Le mat du couloir arrive quand le roi est enfermé sur sa dernière rangée derrière ses propres pions : une tour ou une dame suffit à le mater.';
+  if (/étouffée/.test(x)) return 'Le mat à l’étouffée, c’est un roi entouré de ses propres pièces, maté par un cavalier : il n’a aucune case pour fuir.';
+  if (/échec double/.test(x)) return 'Un mat par échec double : deux pièces donnent échec ensemble, le roi ne peut ni prendre ni s’interposer.';
+  return '';
+}
+
+/**
+ * Explication orale, plus détaillée que le texte affiché : ce qui se passe, pourquoi, le motif expliqué,
+ * ce qu'il fallait jouer, et le réflexe à prendre.
+ */
+function composerOral({ titre, pourquoi, ton, clesCoup, clesMieux, mieux, graine }) {
+  const parties = [titre, pourquoi].filter(Boolean);
+  const motif = motifPrincipal(clesCoup);
+  const motifMieux = motifPrincipal(clesMieux || []);
+  const mauvais = ton !== 'bon';
+  if (motif === 'mat') { const d = nomDuMat(clesCoup); if (d) parties.push(d); }
+  if (motif && DEFINITIONS[motif] && (mauvais || TACTIQUES.includes(motif) || ['roque', 'developpement', 'centre', 'colonne'].includes(motif))) {
+    parties.push(choisir(DEFINITIONS[motif], graine));
+  }
+  if (mieux?.phrase) {
+    if (mauvais) parties.push('Ce qu’il fallait jouer :');
+    parties.push(mieux.phrase);
+    if (motifMieux && motifMieux !== motif && TACTIQUES.includes(motifMieux)) {
+      if (motifMieux === 'mat') { const d = nomDuMat(clesMieux); if (d) parties.push(d); } else if (DEFINITIONS[motifMieux]) parties.push(choisir(DEFINITIONS[motifMieux], graine + 'm'));
+    }
+  }
+  const conseil = mauvais ? CONSEILS[motif] || CONSEILS.materiel : null;
+  if (conseil) parties.push('Le conseil : ' + choisir(conseil, graine + 'c'));
+  if (!mauvais && !mieux && !TACTIQUES.includes(motif)) parties.push(choisir(['Continue comme ça.', 'Bien joué.', 'C’est le bon réflexe.'], graine + 'b'));
+  return parties.join(' ');
+}
+
+// ---------------------------------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------------------------------
 const BONS = ['brillant', 'tresbon', 'meilleur', 'excellent', 'bon', 'force', 'theorique'];
@@ -498,16 +622,27 @@ export function commenter(m, fenAvant, { ouverture = '' } = {}) {
   if (!lu) return null;
   const c = sanFr(lu.m.san);
   const cat = m.categorie;
-  const res = { titre: '', pourquoi: '', mieux: null, ton: BONS.includes(cat) ? 'bon' : cat === 'imprecision' ? 'moyen' : 'mauvais' };
+  const res = { titre: '', pourquoi: '', mieux: null, oral: '', ton: BONS.includes(cat) ? 'bon' : cat === 'imprecision' ? 'moyen' : 'mauvais' };
 
   // le meilleur coup (quand ce n'est pas celui joué)
+  let clesMieux = [];
   if (m.meilleur && m.meilleur !== m.uci && !['theorique', 'force'].includes(cat) && !m.force && m.meilleurPv?.length) {
     const mc = expliquerMeilleur(m, fenAvant);
+    journal = [];
     if (mc && cat !== 'meilleur') res.mieux = { ...mc, phrase: phraseMieux(m, fenAvant, graine) };
+    clesMieux = journal;
   }
+  journal = [];
+  try { remplir(); } finally {
+    const cles = journal || []; journal = null;
+    res.oral = composerOral({ ...res, clesCoup: cles, clesMieux, graine });
+  }
+  return res;
 
-  if (cat === 'force' || m.force) { res.titre = dire('force', { c }, graine); return res; }
-  if (cat === 'theorique') { res.titre = dire('theorique', { c, o: ouverture ? ` (${ouverture})` : '' }, graine); return res; }
+  function remplir() {
+
+  if (cat === 'force' || m.force) { res.titre = dire('force', { c }, graine); return; }
+  if (cat === 'theorique') { res.titre = dire('theorique', { c, o: ouverture ? ` (${ouverture})` : '' }, graine); return; }
   if (BONS.includes(cat)) {
     if (cat === 'tresbon') {
       const g = pointsPour(m.evalAvant, moi) > 1 ? ['perdaient l’avantage', 'gardait l’avantage'] : ['perdaient', 'évitait de perdre'];
@@ -515,7 +650,7 @@ export function commenter(m, fenAvant, { ouverture = '' } = {}) {
     } else res.titre = dire(cat, { c }, graine);
     if (lu.mat) res.titre = res.titre.replace(/[.!]$/, '') + ' ' + cequeFait(lu, graine);
     else res.pourquoi = cequeFait(lu, graine);
-    return res;
+    return;
   }
 
   // coups faibles : pourquoi c'est une faute
@@ -531,7 +666,7 @@ export function commenter(m, fenAvant, { ouverture = '' } = {}) {
       ? dire('pqReponse', { s: jouer(lu.apres.fen(), m.repliquePv, moi, 3).coups.map((x) => sanFr(x.san)).join(' ') }, graine) : '';
     res.pourquoi = pun?.pourquoi || reponse || dire(indice, {}, graine);
   }
-  return res;
+  }
 }
 
 /**
@@ -541,12 +676,65 @@ export function commenter(m, fenAvant, { ouverture = '' } = {}) {
  */
 export function commenterEssai(fenAvant, uci, replique, evApres) {
   const lu = lireCoup(fenAvant, uci);
-  if (!lu) return '';
+  if (!lu) return { texte: '', oral: '' };
   const graine = `${fenAvant}|${uci}`;
   const c = sanFr(lu.m.san);
+  journal = [];
   const pun = lirePunition(fenAvant, uci, replique, evApres, null, graine);
-  if (pun?.titre) return `✗ ${[pun.titre, pun.pourquoi].filter(Boolean).join(' ')}`;
-  const debut = dire('pbRate', { c }, graine);
-  if (pun?.pourquoi) return `${debut} ${pun.pourquoi}`;
-  return `${debut} Il ne gagne rien : cherche un coup plus fort (échec, prise, menace).`;
+  const cles = journal; journal = null;
+  let texte;
+  if (pun?.titre) texte = `✗ ${[pun.titre, pun.pourquoi].filter(Boolean).join(' ')}`;
+  else if (pun?.pourquoi) texte = `${dire('pbRate', { c }, graine)} ${pun.pourquoi}`;
+  else texte = `${dire('pbRate', { c }, graine)} Il ne gagne rien : cherche un coup plus fort (échec, prise, menace).`;
+  const motif = motifPrincipal(cles);
+  const oral = [texte.replace(/^✗\s*/, ''),
+    motif === 'mat' ? nomDuMat(cles) : '',
+    motif && DEFINITIONS[motif] ? choisir(DEFINITIONS[motif], graine) : '',
+    pun ? 'Le conseil : ' + choisir(CONSEILS[motif] || CONSEILS.materiel, graine + 'c') : 'Dans un problème, cherche d’abord les coups forcés : les échecs, les prises et les menaces.',
+  ].filter(Boolean).join(' ');
+  return { texte, oral };
+}
+
+/** Un bon coup (problème réussi, bon coup retrouvé) : ce qu'il fait, et le motif expliqué. */
+export function commenterBonCoup(fenAvant, uci) {
+  const lu = lireCoup(fenAvant, uci);
+  if (!lu) return { texte: '', oral: '', motif: null };
+  const graine = `${fenAvant}|${uci}|bon`;
+  journal = [];
+  const fait = cequeFait(lu, graine);
+  const cles = journal; journal = null;
+  const motif = motifPrincipal(cles);
+  const texte = fait ? `${sanFr(lu.m.san)} : ${fait.charAt(0).toLowerCase()}${fait.slice(1)}` : '';
+  const oral = [texte, motif === 'mat' ? nomDuMat(cles) : '',
+    motif && DEFINITIONS[motif] && TACTIQUES.includes(motif) ? choisir(DEFINITIONS[motif], graine) : ''].filter(Boolean).join(' ');
+  return { texte, oral, motif };
+}
+
+/** Explication orale des thèmes d'un problème (thèmes Lichess). */
+const THEMES_ORAL = {
+  fork: 'fourchette', pin: 'clouage', skewer: 'enfilade', discoveredAttack: 'decouverte', doubleCheck: 'echecDouble',
+  hangingPiece: 'enPrise', promotion: 'promotion', sacrifice: 'sacrifice', capturingDefender: 'defenseur',
+};
+const THEMES_TEXTE = {
+  backRankMate: 'Le mat du couloir arrive quand le roi est enfermé sur sa dernière rangée derrière ses propres pions.',
+  smotheredMate: 'Le mat à l’étouffée : un roi entouré de ses propres pièces, maté par un cavalier.',
+  deflection: 'La déviation consiste à forcer une pièce adverse à quitter une case ou une ligne qu’elle devait défendre.',
+  attraction: 'L’attraction consiste à attirer une pièce adverse, souvent le roi, sur une mauvaise case, par un sacrifice.',
+  intermezzo: 'Un coup intermédiaire, c’est un coup inattendu, souvent un échec ou une menace, joué avant la reprise attendue.',
+  quietMove: 'Un coup tranquille ne prend rien et ne donne pas échec, mais prépare une menace imparable.',
+  trappedPiece: 'Une pièce piégée n’a plus aucune case sûre où fuir : il suffit de l’attaquer pour la gagner.',
+  zugzwang: 'Le zugzwang, c’est quand l’adversaire est obligé de jouer alors que tout coup aggrave sa position.',
+  xRayAttack: 'L’attaque aux rayons X : une pièce agit à travers une autre pièce placée sur la même ligne.',
+  clearance: 'Le dégagement libère une case ou une ligne pour une autre pièce, souvent en sacrifiant la pièce qui gênait.',
+  interference: 'L’interception consiste à placer une pièce entre une pièce adverse et la case qu’elle défend.',
+  exposedKing: 'Un roi exposé, sans pions ni pièces autour de lui, est une cible : les échecs s’enchaînent.',
+};
+export function oralThemes(themes = [], graine = '') {
+  for (const th of themes) {
+    if (THEMES_TEXTE[th]) return THEMES_TEXTE[th];
+    const m = THEMES_ORAL[th];
+    if (m && DEFINITIONS[m]) return choisir(DEFINITIONS[m], graine);
+  }
+  if (themes.some((th) => /^mate/.test(th))) return choisir(DEFINITIONS.mat, graine);
+  return '';
 }

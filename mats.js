@@ -1,4 +1,5 @@
 // Mats élémentaires et finales gagnantes : tu joues les blancs, Stockfish défend le roi noir.
+import { dire as direVoix, jouerSon } from './sons.js';
 // Positions de départ aléatoires, objectif « mat en N » calculé par le moteur, pat et règle des 50 coups surveillés.
 const COL = 'abcdefgh';
 
@@ -255,6 +256,7 @@ export async function vueMat(vue, ctx, id, modeDemande) {
       plateau.fleches([{ de: u.slice(0, 2), vers: u.slice(2, 4), couleur: '#81b64c', opacite: 0.9 }]);
       consigne(`<span class="pion w"></span> Joue <b>${esc(sanDe(fen, u))}</b> (flèche verte)${conseil.mate ? ` · mat en ${conseil.mate}` : ''}`);
       $('#mt-explication').innerHTML = `<div class="ov-ecart"><b>Pourquoi ${esc(sanDe(fen, u))} ?</b> ${esc(expliquer(fen, u))}</div>`;
+      direVoix(`Joue ${sanDe(fen, u)}.${conseil.mate ? ` Mat en ${conseil.mate}.` : ''} Voici pourquoi : ${expliquer(fen, u)}`);
     } catch { consigne('Moteur indisponible : réessaie dans un instant.', 'ko'); }
   }
 
@@ -297,6 +299,7 @@ export async function vueMat(vue, ctx, id, modeDemande) {
     fini = true; plateau.figer(); plateau.fleches([]); $('#mt-explication').innerHTML = '';
     if (ok && apprendre) {
       consigne(`✓ Échec et mat en <b>${coups}</b> coup${coups > 1 ? 's' : ''} !`, 'ok');
+      direVoix(`Échec et mat en ${coups} coups ! Tu as suivi la méthode jusqu’au bout : repousser le roi adverse vers le bord, le priver de cases avec ton roi, puis donner le mat. Refais-en une ou deux, puis essaie le mode Je joue seul.`);
       $('#mt-etat').innerHTML = `<div class="ex-retour ok">Tu as suivi la méthode jusqu’au mat. Refais-en une ou deux, puis essaie <a href="#/entrainement/mats/${sc.id}/seul">🎯 Je joue seul</a> pour gagner tes étoiles.</div>`;
       return;
     }
@@ -307,9 +310,11 @@ export async function vueMat(vue, ctx, id, modeDemande) {
       p[sc.id] = { etoiles: Math.max(ancien.etoiles, e), reussites: ancien.reussites + 1, meilleur: ancien.meilleur ? Math.min(ancien.meilleur, coups) : coups };
       ecrireProgres(p);
       consigne(`✓ Échec et mat en <b>${coups}</b> coup${coups > 1 ? 's' : ''} ! ${'★'.repeat(e)}${'☆'.repeat(3 - e)}`, 'ok');
+      direVoix(`Échec et mat en ${coups} coups, ${e} étoile${e > 1 ? 's' : ''} sur 3. ${optimum ? `Le moteur matait en ${optimum} coups.` : ''} ${e === 3 ? 'Technique parfaite.' : 'Pour gagner plus d’étoiles, resserre le roi adverse plus vite, sans lui rendre de cases, et rapproche ton roi.'}`);
       $('#mt-etat').innerHTML = `<div class="ex-retour ok">${optimum ? `Le moteur matait en ${optimum} coups.` : sc.maxTheorique ? `Avec la meilleure défense, cette finale se gagne toujours en ${sc.maxTheorique} coups au plus.` : ''} ${e === 3 ? 'Technique parfaite.' : 'Recommence pour viser 3 étoiles.'}</div>`;
     } else {
       consigne(`✗ ${msg}`, 'ko');
+      direVoix(`${msg} Attention : quand tu mènes une finale, vérifie à chaque coup que le roi adverse a encore une case, sinon c’est pat, et que tes pièces sont protégées.`);
       $('#mt-etat').innerHTML = `<div class="ex-retour ko">${esc(msg)} Clique « Nouvelle position » ou annule ton dernier coup.</div>`;
     }
   }
@@ -321,6 +326,8 @@ export async function vueMat(vue, ctx, id, modeDemande) {
       const u = mv.from + mv.to + (mv.promotion && conseil.u[4] ? mv.promotion : '');
       if (u.slice(0, 4) !== conseil.u.slice(0, 4)) {
         consigne(`✗ Pas celui-là : joue <b>${esc(sanDe(conseil.fen, conseil.u))}</b> (flèche verte). Lis le « pourquoi » juste dessous.`, 'ko');
+        jouerSon('erreur');
+        direVoix(`Pas celui-là. Joue ${sanDe(conseil.fen, conseil.u)}. ${expliquer(conseil.fen, conseil.u)}`);
         return;
       }
       mv = { from: conseil.u.slice(0, 2), to: conseil.u.slice(2, 4), promotion: conseil.u[4] };
@@ -382,6 +389,7 @@ export async function vueMat(vue, ctx, id, modeDemande) {
       indices++; compteurs();
       plateau.fleches([{ de: u.slice(0, 2), vers: u.slice(2, 4), couleur: '#81b64c', opacite: 0.9 }]);
       consigne(`👁 Le moteur joue <b>${esc(sanDe(jeu.fen(), u))}</b> : ${esc(expliquer(jeu.fen(), u))}`);
+      direVoix(`Le moteur joue ${sanDe(jeu.fen(), u)}. ${expliquer(jeu.fen(), u)}`);
     };
   } else {
     $('#mt-jouer').onclick = () => {

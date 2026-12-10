@@ -727,8 +727,7 @@ class VuePartie {
     }
     const mc = co.mieux;
     // la voix du coach : quand un meilleur coup existait, elle dit le commentaire et ce que ce coup permettait
-    if (mc) direVoix([co.titre, co.pourquoi, mc.phrase].filter(Boolean).join(' '));
-    else taireVoix();
+    direVoix(co.oral || [co.titre, co.pourquoi, mc?.phrase].filter(Boolean).join(' '));
     const html = `<div class="coach-ligne ton-${co.ton}">${iconeCat(m.categorie)}<span><b>${esc(co.titre)}</b>${co.pourquoi ? ` ${esc(co.pourquoi)}` : ''}</span></div>
       ${mc ? `<div class="coach-mieux">
         <div class="coach-mieux-texte">💡 ${esc(mc.phrase)} <span class="mc-evals" title="Évaluation avec le meilleur coup, puis après ton coup"><span class="mc-ev bon">${esc(mc.evMeilleur)}</span> / <span class="mc-ev">${esc(mc.evJoue)}</span></span></div>

@@ -1,6 +1,9 @@
 // Entraînement aux ouvertures : catalogue ECO complet, apprentissage guidé, entraînement de mémoire (révision espacée).
 // Chaque coup vient du catalogue de référence (Lichess, CC0) et a été vérifié par Stockfish 19.
+import { dire as direVoix, jouerSon } from './sons.js';
 const cleFen = (fen) => fen.split(' ').slice(0, 4).join(' ');
+/** La voix du coach lit un message affiché (sans les balises). */
+const parler = (html) => direVoix(String(html).replace(/<[^>]+>/g, '').replace(/[⚠✓✗≈🎉⏳📖🎯]/gu, '').replace(/\s+/g, ' ').trim());
 let filtreCatalogue = { q: '', camp: 'w', tri: 'recommandees' };
 
 /** Tes résultats réels avec cette ouverture (au moins 5 parties). */
@@ -237,7 +240,11 @@ export async function vueOuverture(vue, ctx, id, campDemande, modeDemande) {
 
   let noeud = A.racine;
   const session = { reussis: 0, erreurs: 0, deja: new Set() };
-  const consigne = (html, cls = '') => { const c = $('#ov-consigne'); c.className = 'consigne ' + cls; c.innerHTML = html; };
+  const consigne = (html, cls = '') => {
+    const c = $('#ov-consigne'); c.className = 'consigne ' + cls; c.innerHTML = html;
+    if (cls === 'ko') jouerSon('erreur');
+    if (cls === 'ko' || cls === 'ok') parler(html); // erreurs et fins de variante : lues à voix haute
+  };
 
   let navManuelle = false; // retour en arrière : on ne relance pas aussitôt la réponse automatique
   function afficher(n, animer = true, manuel = false) {
@@ -364,6 +371,7 @@ export async function vueOuverture(vue, ctx, id, campDemande, modeDemande) {
     const p = parents.get(n);
     if (p && !aMoi(p) && p.enfants.length > 1 && p.enfants[0] !== n) {
       html += `<div class="ov-ecart">⚠ L’adversaire n’a pas joué ${esc(coupTxt(p.enfants[0]))} (choix de Stockfish) mais <b>${esc(coupTxt(n))}</b>${n.vu ? ` — on te l’a déjà joué ${n.vu} fois` : ''}.${suites.length ? ' Voici la réponse à connaître.' : ''}</div>`;
+      parler(`Attention : l’adversaire n’a pas joué ${coupTxt(p.enfants[0])}, le choix de Stockfish, mais ${coupTxt(n)}.${suites.length ? ' Voici la réponse à connaître : regarde bien la flèche, c’est le coup qui punit cet écart.' : ''}`);
     }
     if (!suites.length && n.enAttente) {
       // Stockfish n'a pas encore analysé la suite : la variante s'allongera toute seule
@@ -500,6 +508,7 @@ export async function vueOuverture(vue, ctx, id, campDemande, modeDemande) {
     const p = parents.get(n);
     if (p && !aMoi(p) && p.enfants.length > 1 && p.enfants[0] !== n && !finConnue(n)) {
       html += `<div class="ov-ecart">⚠ L’adversaire s’écarte : ${esc(coupTxt(n))} au lieu de ${esc(coupTxt(p.enfants[0]))}. Connais-tu la réponse ?</div>`;
+      parler(`L’adversaire s’écarte : ${coupTxt(n)} au lieu de ${coupTxt(p.enfants[0])}. Connais-tu la réponse ?`);
     }
     if (finConnue(n)) {
       const parfait = !ligne.erreurs;
@@ -581,6 +590,8 @@ export async function vueOuverture(vue, ctx, id, campDemande, modeDemande) {
         : `✗ ${esc(joue)} n’est pas le bon coup. Il fallait <b>${esc(sanEnFr(principal))}</b> : rejoue-le.`, 'ko');
       const zone = $('#ov-correction');
       if (pourToi == null) { zone.innerHTML = ''; return; }
+      const consigneTxt = $('#ov-consigne').innerHTML;
+      setTimeout(() => parler(consigneTxt + ' ' + zone.innerHTML), 0);
       zone.innerHTML = valable
         ? `<div class="ov-correction">${esc(joue)} n’est pas mauvais en soi (Stockfish : ${fmtEval(pourToi)} pour toi), mais ce n’est plus la ligne que tu travailles : <b>${esc(A.nomFr)}</b>.</div>`
         : `<div class="ov-correction"><b>Pourquoi ?</b> Après ${esc(joue)}, Stockfish donne <b>${fmtEval(pourToi)}</b> pour toi${attendu != null ? `, contre <b>${fmtEval(attendu)}</b> avec ${esc(sanEnFr(principal))} (${((attendu - pourToi) / 100).toFixed(1).replace('.', ',')} pion${attendu - pourToi >= 200 ? 's' : ''} de moins)` : ''}.${punition ? ` La meilleure réponse adverse serait <b>${esc(punition)}</b>.` : ''}</div>`;

@@ -37,51 +37,79 @@ function bruit(c) {
   return (bruitBlanc = b);
 }
 
-/** « Toc » de bois : un claquement filtré + un petit corps grave. */
-function toc(c, t, { freq = 1700, q = 6, volume = 0.5, duree = 0.07, corps = 190 } = {}) {
+/**
+ * Pièce en bois posée sur l'échiquier : un claquement très bref (l'impact) suivi de quelques
+ * résonances amorties du bois (synthèse « modale »), comme le son sec et feutré des sites d'échecs.
+ */
+function bois(c, t, { hauteur = 1, volume = 0.6, sec = 1 } = {}) {
+  const sortie = c.createBiquadFilter();
+  sortie.type = 'lowpass'; sortie.frequency.value = 5200;
+  const maitre = c.createGain(); maitre.gain.value = volume;
+  sortie.connect(maitre).connect(c.destination);
+  // 1) impact : souffle très court, aigu
   const src = c.createBufferSource();
   src.buffer = bruit(c);
-  const filtre = c.createBiquadFilter();
-  filtre.type = 'bandpass'; filtre.frequency.value = freq; filtre.Q.value = q;
-  const g = c.createGain();
-  g.gain.setValueAtTime(volume, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + duree);
-  src.connect(filtre).connect(g).connect(c.destination);
-  src.start(t); src.stop(t + duree + 0.02);
-  if (corps) {
+  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2500;
+  const gi = c.createGain();
+  gi.gain.setValueAtTime(0.55 * sec, t);
+  gi.gain.exponentialRampToValueAtTime(0.001, t + 0.006);
+  src.connect(hp).connect(gi).connect(sortie);
+  src.start(t); src.stop(t + 0.02);
+  // 2) corps : résonances du bois (fréquence, amplitude, durée)
+  for (const [f, a, d] of [[640, 1, 0.085], [1230, 0.55, 0.05], [1980, 0.3, 0.032], [3050, 0.16, 0.018], [180, 0.35, 0.06]]) {
     const o = c.createOscillator();
     o.type = 'sine';
-    o.frequency.setValueAtTime(corps, t);
-    o.frequency.exponentialRampToValueAtTime(corps * 0.6, t + duree);
-    const go = c.createGain();
-    go.gain.setValueAtTime(volume * 0.6, t);
-    go.gain.exponentialRampToValueAtTime(0.001, t + duree * 1.4);
-    o.connect(go).connect(c.destination);
-    o.start(t); o.stop(t + duree * 1.5);
+    o.frequency.setValueAtTime(f * hauteur, t);
+    o.frequency.exponentialRampToValueAtTime(f * hauteur * 0.97, t + d);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(a * 0.5, t + 0.0012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d * sec);
+    o.connect(g).connect(sortie);
+    o.start(t); o.stop(t + d * sec + 0.02);
   }
 }
 
-/** Note brève (échec, promotion, fin de partie). */
-function note(c, t, freq, { duree = 0.18, volume = 0.18, type = 'triangle' } = {}) {
-  const o = c.createOscillator();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
+/** Cloche douce (fin de partie, promotion) : une note avec ses harmoniques. */
+function cloche(c, t, freq, { duree = 0.9, volume = 0.12 } = {}) {
+  for (const [r, a] of [[1, 1], [2.01, 0.35], [3.02, 0.15], [4.17, 0.08]]) {
+    const o = c.createOscillator();
+    o.type = 'sine'; o.frequency.value = freq * r;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(volume * a, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + duree / r);
+    o.connect(g).connect(c.destination);
+    o.start(t); o.stop(t + duree + 0.05);
+  }
+}
+
+/** Bourdonnement bref et grave (coup refusé dans un exercice). */
+function buzz(c, t) {
+  const o = c.createOscillator(); o.type = 'square'; o.frequency.value = 150;
+  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(volume, t + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.001, t + duree);
-  o.connect(g).connect(c.destination);
-  o.start(t); o.stop(t + duree + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+  o.connect(f).connect(g).connect(c.destination);
+  o.start(t); o.stop(t + 0.25);
 }
 
 const SONS = {
-  coup: (c, t) => toc(c, t),
-  prise: (c, t) => { toc(c, t, { freq: 2600, q: 3, volume: 0.75, duree: 0.09, corps: 140 }); toc(c, t + 0.035, { freq: 1300, q: 5, volume: 0.45, duree: 0.07, corps: 0 }); },
-  roque: (c, t) => { toc(c, t); toc(c, t + 0.11, { freq: 1500 }); },
-  echec: (c, t) => { toc(c, t, { volume: 0.4 }); note(c, t + 0.01, 988, { duree: 0.16 }); note(c, t + 0.09, 1319, { duree: 0.2 }); },
-  promotion: (c, t) => { toc(c, t); [659, 880, 1175].forEach((f, i) => note(c, t + 0.05 + i * 0.07, f, { duree: 0.16, volume: 0.14 })); },
-  mat: (c, t) => { toc(c, t, { freq: 2200, volume: 0.6 }); [523, 659, 784].forEach((f) => note(c, t + 0.05, f, { duree: 0.7, volume: 0.1, type: 'sine' })); },
-  erreur: (c, t) => { note(c, t, 220, { duree: 0.16, volume: 0.15, type: 'square' }); note(c, t + 0.12, 175, { duree: 0.2, volume: 0.13, type: 'square' }); },
+  // déplacement : un « toc » sec et feutré
+  coup: (c, t) => bois(c, t),
+  // prise : deux pièces qui se heurtent, plus fort et plus clair
+  prise: (c, t) => { bois(c, t, { hauteur: 1.32, volume: 0.85, sec: 1.2 }); bois(c, t + 0.022, { hauteur: 0.92, volume: 0.55 }); },
+  // roque : le roi puis la tour
+  roque: (c, t) => { bois(c, t); bois(c, t + 0.13, { hauteur: 0.93, volume: 0.5 }); },
+  // échec : un coup plus vif et plus aigu, avec une petite note d'alerte
+  echec: (c, t) => { bois(c, t, { hauteur: 1.18, volume: 0.75, sec: 1.3 }); cloche(c, t + 0.015, 1568, { duree: 0.28, volume: 0.07 }); },
+  // promotion : le pion posé puis deux notes qui montent
+  promotion: (c, t) => { bois(c, t); cloche(c, t + 0.06, 784, { duree: 0.5, volume: 0.08 }); cloche(c, t + 0.16, 1175, { duree: 0.6, volume: 0.08 }); },
+  // échec et mat / fin de partie : le coup, puis un accord de cloche
+  mat: (c, t) => { bois(c, t, { hauteur: 1.18, volume: 0.8, sec: 1.3 }); [523, 659, 784].forEach((f, i) => cloche(c, t + 0.09 + i * 0.03, f, { duree: 1.3, volume: 0.08 })); },
+  erreur: (c, t) => buzz(c, t),
 };
 
 /** Joue un bruitage : 'coup', 'prise', 'roque', 'echec', 'promotion', 'mat', 'erreur'. */
@@ -133,8 +161,8 @@ export function pourLaVoix(texte) {
     .replace(/(?<![,\d])\b\d+(\.|…)\s*(?=[RDTFCa-hO])/g, '')            // numéros de coups (pas « −1,9. »)
     .replace(/\s[?!]{1,2}(?=\s|$)/g, '').replace(/→/g, ' à ')
     .replace(/\b([RDTFC])?([a-h])?([1-8])?(x)?([a-h][1-8])(=([DTFC]))?([+#])?/g, (tout, p, col, rang, x, arr, _, promo, fin, pos, s) => {
-      // « ta dame en f3 » : une case, pas un coup
-      if (!p && !x && !promo && !fin && /\b(en|sur|case|la case)\s$/.test(s.slice(Math.max(0, pos - 9), pos))) return arr.toUpperCase().split('').join(' ');
+      // case seule (« en f3 », « d4, e4… ») ou coup de pion simple (« e4 ») : on dit juste la case
+      if (!p && !x && !promo) return arr.toUpperCase().split('').join(' ') + (fin === '+' ? ' échec' : fin === '#' ? ' mat' : '');
       const mots = [];
       mots.push(p ? PIECE_VOIX[p] : (x ? `pion ${(col || '').toUpperCase()}`.trim() : 'pion'));
       if (x) mots.push('prend');

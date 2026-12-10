@@ -1,6 +1,8 @@
 // Bruitages des coups (synthétisés ici avec Web Audio : aucun fichier son, aucun son copié)
 // et voix du coach (synthèse vocale du navigateur, en français). Réglages gardés dans l'appareil.
-import { Chess } from './lib/chess.js';
+// chess.js chargé à part (le module reste importable sans lui, par exemple dans les tests Node)
+let Chess = null;
+import('./lib/chess.js').then((m) => { Chess = m.Chess; }).catch(() => {});
 
 // ---------- réglages (par appareil) ----------
 const lire = (k, defaut) => { try { const v = localStorage.getItem(k); return v == null ? defaut : v === '1'; } catch { return defaut; } };
@@ -24,7 +26,7 @@ function audio() {
   return ctx;
 }
 // iPhone : le son n'est autorisé qu'après un premier geste de l'utilisateur
-for (const ev of ['pointerdown', 'keydown', 'touchstart']) {
+if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'keydown', 'touchstart']) {
   window.addEventListener(ev, () => { if (reglagesSon.sons) audio(); }, { once: true, passive: true, capture: true });
 }
 
@@ -140,6 +142,7 @@ export function sonEntre(fenAvant, fenApres) {
   if (pl(fenAvant) === pl(fenApres)) return;
   const chercher = (de, vers) => {
     let c;
+    if (!Chess) return null;
     try { c = new Chess(de); } catch { return null; }
     for (const m of c.moves({ verbose: true })) {
       c.move(m);
@@ -182,7 +185,7 @@ function choisirVoix() {
   voixFr = voix.find((v) => /^fr(-|_)FR/i.test(v.lang) && /amelie|amélie|thomas|audrey|marie|google/i.test(v.name))
     || voix.find((v) => /^fr(-|_)FR/i.test(v.lang)) || voix.find((v) => /^fr/i.test(v.lang)) || null;
 }
-if (window.speechSynthesis) { choisirVoix(); window.speechSynthesis.addEventListener?.('voiceschanged', choisirVoix); }
+if (typeof window !== 'undefined' && window.speechSynthesis) { choisirVoix(); window.speechSynthesis.addEventListener?.('voiceschanged', choisirVoix); }
 
 /** Fait dire un texte au coach (le précédent est interrompu). */
 export function dire(texte) {

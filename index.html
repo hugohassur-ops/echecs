@@ -81,7 +81,12 @@
         <label style="display:none">Synchro toutes les (s) <input type="number" name="intervalleSynchro" min="10" max="600"></label>
         <label class="case"><input type="checkbox" name="analyseAuto"> Analyser automatiquement chaque nouvelle partie</label>
         <label class="case"><input type="checkbox" name="sons"> 🔊 Bruitages des coups (déplacement, prise, échec, roque…)</label>
-        <label class="case"><input type="checkbox" name="voix"> 🗣 Voix du coach dans la revue de partie</label>
+        <label class="case"><input type="checkbox" name="voix"> 🗣 Voix du coach (revue, problèmes, entraînement)</label>
+        <label class="pleine">Voix du coach
+          <span class="ligne-voix"><select name="voixNom" id="choix-voix"></select>
+          <button type="button" class="bouton petit" id="essai-voix">▶ Écouter</button></span>
+          <small class="discret" id="aide-voix">Les voix marquées ★ sont les plus naturelles.</small>
+        </label>
         <label class="pleine contact">Contact ajouté au User-Agent (facultatif)
           <input name="contact" placeholder="ex. : ton pseudo ou une adresse de contact" autocomplete="off">
         </label>

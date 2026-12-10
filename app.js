@@ -5,7 +5,7 @@ import { Echiquier } from './echiquier.js';
 import { graphique } from './graphique.js';
 import { expliquer } from './explications.js';
 import { commenter } from './coach.js';
-import { dire as direVoix, taire as taireVoix, reglagesSon, jouerSon } from './sons.js';
+import { dire as direVoix, taire as taireVoix, reglagesSon, jouerSon, voixDisponibles, nomVoixActuelle, choisirVoixParNom, voixNaturelle } from './sons.js';
 import { vueStatistiques } from './statistiques.js';
 import { routeEntrainement } from './entrainement.js';
 import { PIECES } from './pieces.js';
@@ -727,7 +727,8 @@ class VuePartie {
     }
     const mc = co.mieux;
     // la voix du coach : quand un meilleur coup existait, elle dit le commentaire et ce que ce coup permettait
-    direVoix(co.oral || [co.titre, co.pourquoi, mc?.phrase].filter(Boolean).join(' '));
+    if (co.interessant) direVoix(co.oral || [co.titre, co.pourquoi, mc?.phrase].filter(Boolean).join(' '));
+    else taireVoix(); // coup sans histoire : pas de commentaire oral
     const html = `<div class="coach-ligne ton-${co.ton}">${iconeCat(m.categorie)}<span><b>${esc(co.titre)}</b>${co.pourquoi ? ` ${esc(co.pourquoi)}` : ''}</span></div>
       ${mc ? `<div class="coach-mieux">
         <div class="coach-mieux-texte">💡 ${esc(mc.phrase)} <span class="mc-evals" title="Évaluation avec le meilleur coup, puis après ton coup"><span class="mc-ev bon">${esc(mc.evMeilleur)}</span> / <span class="mc-ev">${esc(mc.evJoue)}</span></span></div>
@@ -906,6 +907,25 @@ $('#btn-params').onclick = async () => {
   f.elements.threads.max = etat.coeurs;
   // sons et voix : réglés pour cet appareil (pas envoyés au serveur)
   f.elements.sons.checked = reglagesSon.sons; f.elements.voix.checked = reglagesSon.voix;
+  // liste des voix françaises de l'appareil, les plus naturelles en premier
+  const remplirVoix = () => {
+    const liste = voixDisponibles();
+    const actuelle = nomVoixActuelle();
+    f.elements.voixNom.innerHTML = liste.length
+      ? liste.map((v) => `<option value="${esc(v.name)}" ${v.name === actuelle ? 'selected' : ''}>${voixNaturelle(v) ? '★ ' : ''}${esc(v.name)}</option>`).join('')
+      : '<option value="">Aucune voix française trouvée</option>';
+    const bonne = liste.some(voixNaturelle);
+    $('#aide-voix').textContent = bonne ? 'Les voix marquées ★ sont les plus naturelles.'
+      : (window.serveurLocal
+        ? 'Pour une voix beaucoup plus naturelle : Réglages de l’iPhone › Accessibilité › Contenu énoncé › Voix › Français › télécharge « Amélie » ou « Thomas » en version Améliorée ou Premium, puis rouvre l’app.'
+        : 'Pour une voix beaucoup plus naturelle, ouvre l’app dans Microsoft Edge (voix « Denise » ou « Henri », Naturelles) ou Google Chrome (voix « Google français »).');
+  };
+  remplirVoix();
+  window.speechSynthesis?.addEventListener?.('voiceschanged', remplirVoix, { once: true });
+  $('#essai-voix').onclick = () => {
+    choisirVoixParNom(f.elements.voixNom.value);
+    direVoix('Cxd4 est une fourchette de cavalier : ta dame en f3 et ton fou en c2 sont attaqués en même temps. Il fallait jouer exd5.', { forcer: true });
+  };
   const maj = () => { $('#val-prof').textContent = f.elements.profondeur.value; $('#val-threads').textContent = f.elements.threads.value; };
   f.elements.profondeur.oninput = maj; f.elements.threads.oninput = maj; maj();
   const c = etat.calib;
@@ -924,6 +944,7 @@ $('#dlg-params').addEventListener('close', async () => {
   const body = Object.fromEntries(['pseudo', 'theme', 'profondeur', 'multipv', 'threads', 'intervalleSynchro', 'contact'].map((k) => [k, f.elements[k].value]));
   body.analyseAuto = f.elements.analyseAuto.checked;
   reglagesSon.sons = f.elements.sons.checked; reglagesSon.voix = f.elements.voix.checked;
+  if (f.elements.voixNom.value) choisirVoixParNom(f.elements.voixNom.value);
   if (reglagesSon.sons) jouerSon('coup'); // petit essai du son
   const { params } = await api('/api/parametres', { method: 'POST', body });
   etat.params = params;

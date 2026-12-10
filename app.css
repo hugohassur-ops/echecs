@@ -787,3 +787,8 @@ details > summary { list-style-position: inside; }
   .milieu-partie { display: none; }
   .barre-eval { width: 16px; }
 }
+
+/* paramètres : choix de la voix du coach */
+.ligne-voix { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+.ligne-voix select { flex: 1; min-width: 0; }
+#aide-voix { display: block; margin-top: 4px; font-size: 12px; line-height: 1.35; }

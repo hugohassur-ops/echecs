@@ -636,6 +636,10 @@ export function commenter(m, fenAvant, { ouverture = '' } = {}) {
   try { remplir(); } finally {
     const cles = journal || []; journal = null;
     res.oral = composerOral({ ...res, clesCoup: cles, clesMieux, graine });
+    // la voix ne commente que les coups qui le méritent : fautes, coups brillants ou uniques, tactiques, vrai meilleur coup manqué
+    res.motif = motifPrincipal(cles);
+    res.interessant = res.ton !== 'bon' || ['brillant', 'tresbon'].includes(cat) || TACTIQUES.includes(res.motif)
+      || !!(res.mieux && !/très peu|encore un peu plus précis/.test(res.mieux.phrase));
   }
   return res;
 

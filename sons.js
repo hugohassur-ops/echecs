@@ -156,45 +156,84 @@ export function sonEntre(fenAvant, fenApres) {
 }
 
 // ---------- voix du coach ----------
+// Synthèse vocale de l'appareil (gratuite, hors ligne). Sa qualité dépend des voix installées : on prend
+// automatiquement la plus naturelle (voix « naturelles » de Microsoft Edge, voix Premium / améliorées
+// d'Apple, Google), et l'utilisateur peut en choisir une autre dans les paramètres.
 const PIECE_VOIX = { R: 'roi', D: 'dame', T: 'tour', F: 'fou', C: 'cavalier' };
-/** Transforme la notation (« Cxd4+ », « O-O », « exd5 ») en mots à prononcer. */
+// les lettres des colonnes, écrites comme on les prononce (sinon « e4 » devient « euh quatre »)
+const LETTRE = { a: 'a', b: 'bé', c: 'cé', d: 'dé', e: 'é', f: 'èf', g: 'gé', h: 'hache' };
+const CHIFFRE = { 1: 'un', 2: 'deux', 3: 'trois', 4: 'quatre', 5: 'cinq', 6: 'six', 7: 'sept', 8: 'huit' };
+const caseVoix = (sq) => `${LETTRE[sq[0]]} ${CHIFFRE[sq[1]]}`;
+
+/** Transforme la notation (« Cxd4+ », « O-O », « exd5 ») en mots faciles à prononcer. */
 export function pourLaVoix(texte) {
   return texte
     .replace(/O-O-O/g, 'grand roque').replace(/O-O/g, 'petit roque')
-    .replace(/(?<![,\d])\b\d+(\.|…)\s*(?=[RDTFCa-hO])/g, '')            // numéros de coups (pas « −1,9. »)
-    .replace(/\s[?!]{1,2}(?=\s|$)/g, '').replace(/→/g, ' à ')
-    .replace(/\b([RDTFC])?([a-h])?([1-8])?(x)?([a-h][1-8])(=([DTFC]))?([+#])?/g, (tout, p, col, rang, x, arr, _, promo, fin, pos, s) => {
-      // case seule (« en f3 », « d4, e4… ») ou coup de pion simple (« e4 ») : on dit juste la case
-      if (!p && !x && !promo) return arr.toUpperCase().split('').join(' ') + (fin === '+' ? ' échec' : fin === '#' ? ' mat' : '');
+    .replace(/(?<![,\d])\b\d+(\.|…)\s*(?=[RDTFCa-hpg])/g, '')           // numéros de coups (pas « −1,9. »)
+    .replace(/\s[?!]{1,2}(?=\s|$)/g, '.').replace(/→/g, ', puis ')
+    .replace(/\(([^)]*)\)/g, ', $1,')                                     // parenthèses : simple pause
+    .replace(/\b([RDTFC])?([a-h])?([1-8])?(x)?([a-h][1-8])(=([DTFC]))?([+#])?/g, (tout, p, col, rang, x, arr, _, promo, fin) => {
       const mots = [];
-      mots.push(p ? PIECE_VOIX[p] : (x ? `pion ${(col || '').toUpperCase()}`.trim() : 'pion'));
+      if (p) mots.push(PIECE_VOIX[p]);
+      else if (x) mots.push(`le pion ${LETTRE[col] || ''}`);
       if (x) mots.push('prend');
-      mots.push(arr.toUpperCase().split('').join(' '));
-      if (promo) mots.push(`promotion en ${PIECE_VOIX[promo]}`);
-      if (fin === '+') mots.push('échec');
-      if (fin === '#') mots.push('mat');
+      mots.push(caseVoix(arr));
+      if (promo) mots.push(`, promotion en ${PIECE_VOIX[promo]}`);
+      if (fin === '+') mots.push(', échec');
+      if (fin === '#') mots.push(', échec et mat');
       return mots.join(' ');
     })
-    .replace(/[−]/g, 'moins ').replace(/\+(\d)/g, 'plus $1')
-    .replace(/ +/g, ' ');
+    .replace(/−(\d)/g, 'moins $1').replace(/\+(\d)/g, 'plus $1').replace(/(\d),(\d)/g, '$1 virgule $2')
+    .replace(/\s*:\s*/g, ' : ').replace(/[«»“”"]/g, '').replace(/…/g, '.')
+    .replace(/ +/g, ' ').replace(/ ([,.])/g, '$1').replace(/,\s*,/g, ',').replace(/,\s*\./g, '.').trim();
 }
 
-let voixFr = null;
-function choisirVoix() {
-  const voix = window.speechSynthesis?.getVoices?.() || [];
-  voixFr = voix.find((v) => /^fr(-|_)FR/i.test(v.lang) && /amelie|amélie|thomas|audrey|marie|google/i.test(v.name))
-    || voix.find((v) => /^fr(-|_)FR/i.test(v.lang)) || voix.find((v) => /^fr/i.test(v.lang)) || null;
+/** Note d'une voix : plus elle est haute, plus la voix est naturelle. */
+function noteVoix(v) {
+  let n = 0;
+  if (/^fr[-_]FR/i.test(v.lang)) n += 40; else if (/^fr/i.test(v.lang)) n += 15; else return -1;
+  if (/natural|naturel|neural|premium|enhanced|amélior|siri/i.test(v.name)) n += 100;
+  if (/online/i.test(v.name)) n += 30;                     // voix neuronales de Microsoft Edge
+  if (/google/i.test(v.name)) n += 35;
+  if (/denise|henri|vivienne|eloise|remy|rémy|amélie|amelie|thomas|audrey|aurélie|aurelie|marie|daniel/i.test(v.name)) n += 15;
+  // voix anciennes ou « fantaisie » (très robotiques)
+  if (/hortense|julie|paul|desktop|compact|eloquence|grandma|grandpa|eddy|flo\b|reed|rocko|sandy|shelley|jacques|bad news|bells|bubbles|jester|organ|trinoids|whisper|zarvox|superstar|wobble|albert|boing|cellos|fred|junior|kathy|ralph/i.test(v.name)) n -= 60;
+  if (!v.localService) n += 5;
+  return n;
 }
-if (typeof window !== 'undefined' && window.speechSynthesis) { choisirVoix(); window.speechSynthesis.addEventListener?.('voiceschanged', choisirVoix); }
+export function voixDisponibles() {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return [];
+  return window.speechSynthesis.getVoices().filter((v) => noteVoix(v) >= 0).sort((a, b) => noteVoix(b) - noteVoix(a));
+}
+function voixChoisie() {
+  const liste = voixDisponibles();
+  let nom = null;
+  try { nom = localStorage.getItem('entraineur-voix-nom'); } catch {}
+  return liste.find((v) => v.name === nom) || liste[0] || null;
+}
+export function choisirVoixParNom(nom) { try { localStorage.setItem('entraineur-voix-nom', nom || ''); } catch {} }
+export function nomVoixActuelle() { return voixChoisie()?.name || ''; }
+export const voixNaturelle = (v) => !!v && /natural|naturel|neural|premium|enhanced|amélior|siri|online|google/i.test(v.name);
+if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.getVoices(); // lance le chargement de la liste
 
-/** Fait dire un texte au coach (le précédent est interrompu). */
-export function dire(texte) {
-  if (!reglagesSon.voix || !window.speechSynthesis || !texte) return;
+/**
+ * Fait dire un texte au coach, phrase par phrase (pauses naturelles entre les phrases) ;
+ * la lecture précédente est interrompue.
+ */
+export function dire(texte, { forcer = false } = {}) {
+  if ((!reglagesSon.voix && !forcer) || typeof window === 'undefined' || !window.speechSynthesis || !texte) return;
   taire();
-  const u = new SpeechSynthesisUtterance(pourLaVoix(texte));
-  u.lang = 'fr-FR';
-  if (voixFr) u.voice = voixFr;
-  u.rate = 1.05;
-  window.speechSynthesis.speak(u);
+  const voix = voixChoisie();
+  const phrases = pourLaVoix(texte).match(/[^.!?]+[.!?]*/g) || [];
+  for (const p of phrases) {
+    const s = p.trim();
+    if (!s || !/[a-zà-ÿ0-9]/i.test(s)) continue;
+    const u = new SpeechSynthesisUtterance(s);
+    u.lang = voix?.lang || 'fr-FR';
+    if (voix) u.voice = voix;
+    u.rate = voixNaturelle(voix) ? 1 : 0.9; // une voix simple articule mieux un peu plus lentement
+    u.pitch = 1;
+    window.speechSynthesis.speak(u);
+  }
 }
 export function taire() { try { window.speechSynthesis?.cancel(); } catch {} }
